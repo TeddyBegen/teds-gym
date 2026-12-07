@@ -1,0 +1,48 @@
+# Ted's Gym 🏋️
+
+A fast, no-nonsense workout logger focused on what matters at the gym: **exercises, sets, reps and weight** — and seeing exactly what you lifted last time.
+
+Runs as an installable web app (PWA) on your phone. Works offline. All data stays on your device.
+
+## Features
+
+- **Workout sessions with a running timer** – start a workout, add exercises, tick off sets. Total time, sets and volume are saved per session.
+- **"What did I lift last time?"** – every exercise shows your last session (`Last 3 days ago: 80×8, 80×8, 80×6`), and each set row has a *Previous* column you can tap to copy.
+- **Smart pre-fill** – adding an exercise pre-fills the sets from last time, so you just adjust and tick.
+- **Rest timer** – starts automatically when you complete a set (configurable; beeps on iPhone, vibrates on Android).
+- **Warm-up sets** – tap the set number to mark a set as warm-up (excluded from PRs and volume).
+- **Exercise history & progress** – per-exercise history table, heaviest set, best estimated 1RM, and a progress chart (top weight / est. 1RM / volume).
+- **Example videos** – attach YouTube Shorts or Instagram Reels to any exercise and watch them inline, right from the workout screen (▶ button).
+  - Optional in-app **YouTube Shorts search** with a free YouTube Data API key (Settings).
+  - Or tap *YouTube* / *Instagram* to search there, then paste the link back.
+- **Repeat a recent workout** – one tap to start a new session with the same exercises.
+- **History** – all workouts grouped by month, with duration and every set. Past workouts can be edited.
+- **Backup / restore** – export and import everything as JSON.
+- kg or lb.
+
+## Install on iPhone
+
+1. Open the GitHub Pages URL in **Safari** on your iPhone.
+2. Tap **Share** → **Add to Home Screen** → **Add**.
+3. Launch *Ted's Gym* from the home screen. It runs full-screen, works offline and keeps the screen awake during a workout.
+
+> Always use it from the home-screen icon: Safari can clear data for websites you haven't opened in a while, but home-screen apps are exempt. Data is stored on the phone (IndexedDB). Use **Settings → Export backup** now and then; on iPhone it opens the share sheet so you can save it to Files/iCloud Drive.
+
+Also works on Android (Chrome → ⋮ → Install app) and desktop browsers.
+
+## Develop
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm test         # logic tests (vitest + fake-indexeddb)
+npm run build
+```
+
+Tech: React + TypeScript + Vite, Dexie (IndexedDB), vite-plugin-pwa. Pushing to `main` deploys to GitHub Pages via `.github/workflows/deploy.yml`.
+
+## YouTube API key (optional)
+
+1. Go to <https://console.cloud.google.com/apis/library/youtube.googleapis.com> and enable **YouTube Data API v3**.
+2. *Credentials → Create credentials → API key*. Optionally restrict it to the YouTube Data API and your Pages domain.
+3. Paste it in the app under **Settings → YouTube search**. It's stored only on your device and never included in backups.

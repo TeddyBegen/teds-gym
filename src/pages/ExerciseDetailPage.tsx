@@ -1,0 +1,182 @@
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../lib/db';
+import { e1rm, exerciseHistory, summarize, topSet } from '../lib/stats';
+import { defaultWorkoutName, fmtNum, formatDate, relativeDays } from '../lib/format';
+import { useSettings } from '../lib/settings';
+import { Icon } from '../components/Icon';
+import { VideoPanel } from '../components/VideoPanel';
+import { ExerciseForm } from '../components/ExerciseForm';
+import { ProgressChart, type Point } from '../components/ProgressChart';
+
+type Metric = 'weight' | 'e1rm' | 'volume';
+
+export default function ExerciseDetailPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { unit } = useSettings();
+  const [editing, setEditing] = useState(false);
+  const [metric, setMetric] = useState<Metric>('weight');
+  const exercise = useLiveQuery(async () => (await db.exercises.get(id!)) ?? null, [id]);
+  const history = useLiveQuery(() => exerciseHistory(id!), [id]);
+
+  if (exercise === undefined) return null;
+  if (exercise === null) return <div className="page muted">Exercise not found.</div>;
+  const finished = (history ?? []).filter((h) => h.workout.endedAt);
+  const sum = summarize(finished);
+
+  const points: Point[] = [...finished].reverse().flatMap((h) => {
+    const working = h.sets.filter((s) => !s.warmup && s.weight != null && s.reps != null);
+    if (!working.length) return [];
+    if (metric === 'weight') {
+      const t = topSet(working)!;
+      return [{ t: h.workout.startedAt, v: t.weight!, label: `${fmtNum(t.weight)} × ${fmtNum(t.reps)}` }];
+    }
+    if (metric === 'e1rm') {
+      const best = Math.max(...working.map((s) => e1rm(s.weight!, s.reps!)));
+      return [{ t: h.workout.startedAt, v: best, label: 'est. 1RM' }];
+    }
+    const vol = working.reduce((a, s) => a + s.weight! * s.reps!, 0);
+    return [{ t: h.workout.startedAt, v: vol, label: `${working.length} sets volume` }];
+  });
+
+  async function remove() {
+    const used = await db.sets.where('exerciseId').equals(exercise!.id).count();
+    if (!confirm(used ? `Delete ${exercise!.name} and its ${used} logged sets?` : `Delete ${exercise!.name}?`)) return;
+    await db.transaction('rw', db.exercises, db.sets, db.workouts, async () => {
+      await db.sets.where('exerciseId').equals(exercise!.id).delete();
+      await db.workouts.toCollection().modify((w) => {
+        w.exerciseIds = w.exerciseIds.filter((x) => x !== exercise!.id);
+      });
+      await db.exercises.delete(exercise!.id);
+    });
+    navigate('/exercises');
+  }
+
+  return (
+    <div className="page">
+      <button className="back" onClick={() => navigate(-1)}>
+        <Icon name="chevronLeft" /> Back
+      </button>
+      <div className="page-head">
+        <div>
+          <h1>{exercise.name}</h1>
+          <div className="muted">
+            {exercise.muscle}
+            {exercise.equipment ? ` · ${exercise.equipment}` : ''}
+          </div>
+        </div>
+        <button className="icon-btn" onClick={() => setEditing(true)} aria-label="Edit">
+          <Icon name="edit" />
+        </button>
+      </div>
+      {exercise.notes && <p className="notes-view">{exercise.notes}</p>}
+
+      {sum ? (
+        <>
+          <section className="card last-card">
+            <div className="last-card-head">
+              <span className="eyebrow">Last time · {relativeDays(sum.lastDate)}</span>
+              <span className="muted small">{formatDate(sum.lastDate)}</span>
+            </div>
+            <div className="last-big">
+              {fmtNum(sum.lastTop?.weight)} <small>{unit}</small> × {fmtNum(sum.lastTop?.reps)}
+            </div>
+            <div className="set-pills">
+              {sum.lastSets.map((s) => (
+                <span key={s.id} className={`pill ${s.warmup ? 'warm' : ''}`}>
+                  {fmtNum(s.weight)} × {fmtNum(s.reps)}
+                </span>
+              ))}
+            </div>
+          </section>
+
+          <div className="kpis three">
+            <div className="kpi">
+              <div className="kpi-val">
+                {fmtNum(sum.bestWeight?.weight)} <small>{unit}</small>
+              </div>
+              <div className="kpi-label">heaviest (× {fmtNum(sum.bestWeight?.reps)})</div>
+            </div>
+            <div className="kpi">
+              <div className="kpi-val">
+                {sum.bestE1rm ? fmtNum(Math.round(sum.bestE1rm.value * 10) / 10) : '–'} <small>{unit}</small>
+              </div>
+              <div className="kpi-label">best est. 1RM</div>
+            </div>
+            <div className="kpi">
+              <div className="kpi-val">{sum.sessions}</div>
+              <div className="kpi-label">sessions</div>
+            </div>
+          </div>
+
+          <section className="card">
+            <div className="chips">
+              {(
+                [
+                  ['weight', 'Top weight'],
+                  ['e1rm', 'Est. 1RM'],
+                  ['volume', 'Volume'],
+                ] as const
+              ).map(([k, label]) => (
+                <button key={k} className={`chip ${metric === k ? 'on' : ''}`} onClick={() => setMetric(k)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <ProgressChart points={points} unit={unit} />
+          </section>
+        </>
+      ) : (
+        <p className="muted">No sets logged yet. Add it to a workout to start tracking.</p>
+      )}
+
+      <section className="card">
+        <h2 className="section-title flush">
+          <Icon name="play" size={16} /> Form videos
+        </h2>
+        <VideoPanel exercise={exercise} />
+      </section>
+
+      {finished.length > 0 && (
+        <>
+          <h2 className="section-title">History</h2>
+          <ul className="list cards">
+            {finished.map((h) => (
+              <li key={h.workout.id}>
+                <Link to={`/history/${h.workout.id}`} className="card hist-row">
+                  <div className="history-top">
+                    <strong>{formatDate(h.workout.startedAt)}</strong>
+                    <span className="muted small">{h.workout.name || defaultWorkoutName(h.workout.startedAt)}</span>
+                  </div>
+                  <table className="hist-table">
+                    <tbody>
+                      {h.sets.map((s, i) => (
+                        <tr key={s.id} className={s.warmup ? 'warm' : ''}>
+                          <td className="muted">{s.warmup ? 'W' : i + 1 - h.sets.slice(0, i).filter((x) => x.warmup).length}</td>
+                          <td>
+                            {fmtNum(s.weight)} {unit}
+                          </td>
+                          <td>× {fmtNum(s.reps)}</td>
+                          <td className="muted small">
+                            {s.weight && s.reps && !s.warmup ? `~${Math.round(e1rm(s.weight, s.reps))} 1RM` : ''}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      <button className="btn btn-block btn-text danger" onClick={remove}>
+        Delete exercise
+      </button>
+      <ExerciseForm open={editing} onClose={() => setEditing(false)} exercise={exercise} />
+    </div>
+  );
+}

@@ -1,0 +1,75 @@
+import Dexie, { type EntityTable } from 'dexie';
+import { SEED_EXERCISES } from './seed';
+
+export type VideoPlatform = 'youtube' | 'instagram' | 'other';
+
+export interface VideoRef {
+  url: string;
+  platform: VideoPlatform;
+  title?: string;
+}
+
+export interface Exercise {
+  id: string;
+  name: string;
+  muscle: string;
+  equipment?: string;
+  notes?: string;
+  videos: VideoRef[];
+  createdAt: number;
+}
+
+export interface Workout {
+  id: string;
+  name?: string;
+  startedAt: number;
+  /** undefined while the workout is in progress */
+  endedAt?: number;
+  /** order of exercises as they were added to the session */
+  exerciseIds: string[];
+  notes?: string;
+}
+
+export interface WorkoutSet {
+  id: string;
+  workoutId: string;
+  exerciseId: string;
+  /** position within the exercise in this workout */
+  order: number;
+  weight: number | null;
+  reps: number | null;
+  done: boolean;
+  warmup?: boolean;
+  /** timestamp of the workout start, denormalised so history queries are a single index scan */
+  performedAt: number;
+}
+
+export interface Setting {
+  key: string;
+  value: unknown;
+}
+
+export const db = new Dexie('teds-gym') as Dexie & {
+  exercises: EntityTable<Exercise, 'id'>;
+  workouts: EntityTable<Workout, 'id'>;
+  sets: EntityTable<WorkoutSet, 'id'>;
+  settings: EntityTable<Setting, 'key'>;
+};
+
+db.version(1).stores({
+  exercises: 'id, name, muscle',
+  workouts: 'id, startedAt, endedAt',
+  sets: 'id, workoutId, exerciseId, [exerciseId+performedAt], [workoutId+exerciseId]',
+  settings: 'key',
+});
+
+db.on('populate', async (tx) => {
+  const now = Date.now();
+  await tx.table('exercises').bulkAdd(
+    SEED_EXERCISES.map((e, i) => ({ ...e, id: uid(), videos: [], createdAt: now + i })),
+  );
+});
+
+export function uid(): string {
+  return crypto.randomUUID();
+}

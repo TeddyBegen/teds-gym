@@ -1,0 +1,103 @@
+import type { VideoPlatform, VideoRef } from './db';
+
+export interface ParsedVideo {
+  platform: VideoPlatform;
+  embedUrl: string | null;
+  /** Portrait (shorts/reels) vs landscape (regular videos) */
+  vertical: boolean;
+}
+
+export function youtubeId(url: string): string | null {
+  try {
+    const u = new URL(url.trim());
+    const host = u.hostname.replace(/^www\.|^m\./, '');
+    if (host === 'youtu.be') return u.pathname.slice(1).split('/')[0] || null;
+    if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+      const m = u.pathname.match(/^\/(shorts|embed|live|v)\/([\w-]{6,})/);
+      if (m) return m[2];
+      return u.searchParams.get('v');
+    }
+  } catch {
+    /* not a URL */
+  }
+  return null;
+}
+
+export function instagramId(url: string): string | null {
+  try {
+    const u = new URL(url.trim());
+    if (!u.hostname.replace(/^www\./, '').endsWith('instagram.com')) return null;
+    const m = u.pathname.match(/^\/(?:[\w.]+\/)?(reel|reels|p|tv)\/([\w-]+)/);
+    return m ? m[2] : null;
+  } catch {
+    return null;
+  }
+}
+
+export function parseVideo(url: string): ParsedVideo {
+  const yt = youtubeId(url);
+  if (yt) {
+    return {
+      platform: 'youtube',
+      embedUrl: `https://www.youtube-nocookie.com/embed/${yt}?rel=0&playsinline=1`,
+      vertical: /\/shorts\//.test(url),
+    };
+  }
+  const ig = instagramId(url);
+  if (ig) {
+    return { platform: 'instagram', embedUrl: `https://www.instagram.com/reel/${ig}/embed`, vertical: true };
+  }
+  return { platform: 'other', embedUrl: null, vertical: false };
+}
+
+export function toVideoRef(url: string, title?: string): VideoRef | null {
+  const trimmed = url.trim();
+  if (!/^https?:\/\//i.test(trimmed)) return null;
+  return { url: trimmed, platform: parseVideo(trimmed).platform, title };
+}
+
+export function youtubeSearchUrl(exercise: string): string {
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(`${exercise} proper form #shorts`)}`;
+}
+
+export function instagramSearchUrl(exercise: string): string {
+  return `https://www.instagram.com/explore/search/keyword/?q=${encodeURIComponent(`${exercise} form`)}`;
+}
+
+export interface YouTubeResult {
+  id: string;
+  title: string;
+  channel: string;
+  thumbnail: string;
+}
+
+/** Search YouTube for short (<4 min) videos. Needs a YouTube Data API v3 key. */
+export async function searchYouTubeShorts(query: string, apiKey: string): Promise<YouTubeResult[]> {
+  const params = new URLSearchParams({
+    part: 'snippet',
+    type: 'video',
+    videoDuration: 'short',
+    videoEmbeddable: 'true',
+    maxResults: '12',
+    q: `${query} form #shorts`,
+    key: apiKey,
+  });
+  const res = await fetch(`https://www.googleapis.com/youtube/v3/search?${params}`);
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.error?.message ?? `YouTube search failed (${res.status})`);
+  }
+  const data = await res.json();
+  return (data.items ?? []).map((it: any) => ({
+    id: it.id.videoId,
+    title: decodeEntities(it.snippet.title),
+    channel: it.snippet.channelTitle,
+    thumbnail: it.snippet.thumbnails?.high?.url ?? it.snippet.thumbnails?.default?.url,
+  }));
+}
+
+function decodeEntities(s: string): string {
+  const el = document.createElement('textarea');
+  el.innerHTML = s;
+  return el.value;
+}

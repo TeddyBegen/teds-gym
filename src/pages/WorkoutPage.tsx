@@ -1,0 +1,152 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db, type Workout } from '../lib/db';
+import { addExerciseToWorkout, deleteWorkout, finishWorkout, startWorkout } from '../lib/workout';
+import { defaultWorkoutName, formatDate, formatDuration, formatDurationShort } from '../lib/format';
+import { WorkoutEditor } from '../components/WorkoutEditor';
+import { Icon } from '../components/Icon';
+import { volume } from '../lib/stats';
+import { useSettings } from '../lib/settings';
+import { wakeLockEffect } from '../lib/device';
+
+export default function WorkoutPage() {
+  const active = useLiveQuery(
+    async () => (await db.workouts.filter((w) => w.endedAt == null).first()) ?? null,
+    [],
+  );
+  if (active === undefined) return null;
+  return active ? <ActiveWorkout workout={active} /> : <StartScreen />;
+}
+
+function useNow(interval = 1000) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), interval);
+    return () => clearInterval(t);
+  }, [interval]);
+  return now;
+}
+
+function ActiveWorkout({ workout }: { workout: Workout }) {
+  const now = useNow();
+  useEffect(wakeLockEffect, []);
+  const navigate = useNavigate();
+  const { unit } = useSettings();
+  const sets = useLiveQuery(() => db.sets.where('workoutId').equals(workout.id).toArray(), [workout.id]) ?? [];
+  const done = sets.filter((s) => s.done);
+
+  async function finish() {
+    if (!done.length) {
+      if (confirm('No sets completed. Discard this workout?')) await deleteWorkout(workout.id);
+      return;
+    }
+    if (!confirm('Finish workout? Unchecked sets will be removed.')) return;
+    await finishWorkout(workout.id);
+    navigate(`/history/${workout.id}`);
+  }
+
+  return (
+    <div className="page">
+      <header className="workout-head">
+        <div>
+          <input
+            className="title-input"
+            value={workout.name ?? ''}
+            placeholder={defaultWorkoutName(workout.startedAt)}
+            onChange={(e) => db.workouts.update(workout.id, { name: e.target.value })}
+          />
+          <div className="stats-line">
+            <span className="timer">
+              <Icon name="clock" size={16} /> {formatDuration(now - workout.startedAt)}
+            </span>
+            <span>{done.length} sets</span>
+            <span>
+              {Math.round(volume(sets)).toLocaleString()} {unit}
+            </span>
+          </div>
+        </div>
+        <button className="btn btn-accent" onClick={finish}>
+          Finish
+        </button>
+      </header>
+
+      <WorkoutEditor workout={workout} active />
+
+      <button
+        className="btn btn-block btn-text danger"
+        onClick={() => confirm('Discard this workout? Nothing will be saved.') && deleteWorkout(workout.id)}
+      >
+        Discard workout
+      </button>
+    </div>
+  );
+}
+
+function StartScreen() {
+  const recent = useLiveQuery(() => db.workouts.orderBy('startedAt').reverse().limit(8).toArray(), []);
+  const exercises = useLiveQuery(() => db.exercises.toArray(), []);
+  const names = new Map(exercises?.map((e) => [e.id, e.name]));
+  const weekAgo = Date.now() - 7 * 86400000;
+  const thisWeek = (recent ?? []).filter((w) => w.startedAt > weekAgo && w.endedAt);
+
+  async function repeat(w: Workout) {
+    const id = await startWorkout();
+    for (const exId of w.exerciseIds) await addExerciseToWorkout(id, exId);
+    if (w.name) await db.workouts.update(id, { name: w.name });
+  }
+
+  return (
+    <div className="page">
+      <h1>Ted's Gym</h1>
+      <button className="btn btn-accent btn-block btn-big" onClick={() => startWorkout()}>
+        <Icon name="plus" /> Start empty workout
+      </button>
+
+      {thisWeek.length > 0 && (
+        <div className="kpis">
+          <div className="kpi">
+            <div className="kpi-val">{thisWeek.length}</div>
+            <div className="kpi-label">workouts last 7 days</div>
+          </div>
+          <div className="kpi">
+            <div className="kpi-val">
+              {formatDurationShort(thisWeek.reduce((s, w) => s + (w.endedAt! - w.startedAt), 0))}
+            </div>
+            <div className="kpi-label">time trained</div>
+          </div>
+        </div>
+      )}
+
+      {!!recent?.length && (
+        <>
+          <h2 className="section-title">Repeat a recent workout</h2>
+          <ul className="list cards">
+            {recent
+              .filter((w) => w.endedAt && w.exerciseIds.length)
+              .map((w) => (
+                <li key={w.id} className="card repeat-card">
+                  <Link to={`/history/${w.id}`} className="row-main">
+                    <div className="row-title">{w.name || defaultWorkoutName(w.startedAt)}</div>
+                    <div className="row-sub">
+                      {formatDate(w.startedAt)} · {formatDurationShort(w.endedAt! - w.startedAt)}
+                    </div>
+                    <div className="row-sub">{w.exerciseIds.map((id) => names.get(id) ?? '?').join(', ')}</div>
+                  </Link>
+                  <button className="btn btn-small" onClick={() => repeat(w)}>
+                    <Icon name="repeat" size={16} /> Repeat
+                  </button>
+                </li>
+              ))}
+          </ul>
+        </>
+      )}
+
+      {recent?.length === 0 && (
+        <p className="muted center">
+          Start a workout, add exercises and tick off each set. Next time you'll see exactly what you lifted last time.
+        </p>
+      )}
+    </div>
+  );
+}
