@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { db, type Exercise, type VideoRef } from '../lib/db';
 import {
   instagramSearchUrl,
@@ -34,6 +34,9 @@ export function VideoEmbed({ video }: { video: VideoRef }) {
   );
 }
 
+// Exercises already auto-searched this session, so we never burn API quota twice.
+const autoSearched = new Set<string>();
+
 export function VideoPanel({ exercise }: { exercise: Exercise }) {
   const { youtubeApiKey } = useSettings();
   const [url, setUrl] = useState('');
@@ -67,11 +70,24 @@ export function VideoPanel({ exercise }: { exercise: Exercise }) {
     setIndex(0);
   }
 
-  async function search() {
+  // Automatic videos: with an API key and nothing saved yet, find a Short and save the top hit.
+  const ran = useRef(false);
+  useEffect(() => {
+    if (ran.current || !youtubeApiKey || videos.length || autoSearched.has(exercise.id)) return;
+    ran.current = true;
+    autoSearched.add(exercise.id);
+    void search(true);
+  }, [youtubeApiKey, exercise.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function search(autoSave = false) {
     setSearching(true);
     setError('');
     try {
-      setResults(await searchYouTubeShorts(exercise.name, youtubeApiKey));
+      const found = await searchYouTubeShorts(exercise.name, youtubeApiKey);
+      setResults(found);
+      if (autoSave && found[0]) {
+        await save({ url: `https://www.youtube.com/shorts/${found[0].id}`, platform: 'youtube', title: found[0].title });
+      }
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -104,12 +120,14 @@ export function VideoPanel({ exercise }: { exercise: Exercise }) {
           </div>
         </>
       ) : (
-        <p className="muted">No example video saved yet. Find a YouTube Short or Instagram Reel below.</p>
+        <p className="muted">
+          {searching ? 'Finding a form video…' : 'No example video saved yet. Find a YouTube Short or Instagram Reel below.'}
+        </p>
       )}
 
       <h3 className="section-title">Find a video</h3>
       {youtubeApiKey ? (
-        <button className="btn btn-block" onClick={search} disabled={searching}>
+        <button className="btn btn-block" onClick={() => search()} disabled={searching}>
           <Icon name="search" /> {searching ? 'Searching…' : `Search YouTube Shorts for “${exercise.name}”`}
         </button>
       ) : (

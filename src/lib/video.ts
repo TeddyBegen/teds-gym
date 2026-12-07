@@ -85,6 +85,11 @@ export async function searchYouTubeShorts(query: string, apiKey: string): Promis
   const res = await fetch(`https://www.googleapis.com/youtube/v3/search?${params}`);
   if (!res.ok) {
     const body = await res.json().catch(() => null);
+    const reason = body?.error?.errors?.[0]?.reason ?? '';
+    if (reason === 'quotaExceeded') throw new Error('Daily YouTube search limit reached — try again tomorrow.');
+    if (res.status === 403 && /referer|blocked/i.test(body?.error?.message ?? ''))
+      throw new Error('Your API key is restricted to another website. Check the key restrictions in Google Cloud.');
+    if (res.status === 400 && /key/i.test(body?.error?.message ?? '')) throw new Error('That API key is not valid.');
     throw new Error(body?.error?.message ?? `YouTube search failed (${res.status})`);
   }
   const data = await res.json();

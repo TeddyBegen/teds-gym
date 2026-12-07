@@ -43,6 +43,11 @@ Tech: React + TypeScript + Vite, Dexie (IndexedDB), vite-plugin-pwa. Pushing to 
 
 ## YouTube API key (optional)
 
-1. Go to <https://console.cloud.google.com/apis/library/youtube.googleapis.com> and enable **YouTube Data API v3**.
-2. *Credentials → Create credentials → API key*. Optionally restrict it to the YouTube Data API and your Pages domain.
-3. Paste it in the app under **Settings → YouTube search**. It's stored only on your device and never included in backups.
+With a key, opening an exercise that has no video automatically finds a YouTube Short and saves it (one search per exercise, then it's stored).
+
+1. Go to <https://console.cloud.google.com/>, create a project, and enable **YouTube Data API v3**.
+2. *APIs & Services → Credentials → Create credentials → API key*.
+3. Restrict the key: *Application restrictions → Websites* → `https://teddybegen.github.io/*`; *API restrictions → YouTube Data API v3*.
+4. Paste it in the app under **Settings → YouTube search** and tap **Test key**. It's stored only on your device and never included in backups.
+
+Free quota is 10,000 units/day; a search costs 100, so ~100 searches a day — far more than needed.

@@ -2,11 +2,23 @@ import { useRef, useState } from 'react';
 import { exportBackup, importBackup } from '../lib/backup';
 import { setSetting, useSettings } from '../lib/settings';
 import { isIOS, isStandalone } from '../lib/device';
+import { searchYouTubeShorts } from '../lib/video';
 
 export default function SettingsPage() {
   const s = useSettings();
   const fileRef = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState('');
+  const [keyStatus, setKeyStatus] = useState('');
+
+  async function testKey() {
+    setKeyStatus('Testing…');
+    try {
+      const r = await searchYouTubeShorts('bench press', s.youtubeApiKey);
+      setKeyStatus(`✅ Works! Found ${r.length} videos. Exercises without a video will now get one automatically.`);
+    } catch (e) {
+      setKeyStatus(`❌ ${(e as Error).message}`);
+    }
+  }
 
   async function doExport() {
     const blob = await exportBackup();
@@ -79,7 +91,7 @@ export default function SettingsPage() {
       <section className="card form">
         <h2 className="section-title flush">YouTube search</h2>
         <p className="muted small">
-          Optional. With a free YouTube Data API v3 key you can search and save Shorts without leaving the app. Create one in
+          Optional. With a free YouTube Data API v3 key the app automatically finds a form video (YouTube Short) for each exercise, and you can search for others without leaving the app. Create one in
           the{' '}
           <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noreferrer">
             Google Cloud console
@@ -92,8 +104,17 @@ export default function SettingsPage() {
           autoComplete="off"
           placeholder="AIza…"
           value={s.youtubeApiKey}
-          onChange={(e) => setSetting('youtubeApiKey', e.target.value.trim())}
+          onChange={(e) => {
+            setKeyStatus('');
+            setSetting('youtubeApiKey', e.target.value.trim());
+          }}
         />
+        {s.youtubeApiKey && (
+          <button className="btn" onClick={testKey}>
+            Test key
+          </button>
+        )}
+        {keyStatus && <p className="small">{keyStatus}</p>}
       </section>
 
       <section className="card form">
