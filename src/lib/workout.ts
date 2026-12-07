@@ -1,5 +1,6 @@
-import { db, uid } from './db';
-import { exerciseHistory } from './stats';
+import { db, uid, type Exercise, type Workout, type WorkoutSet } from './db';
+import { exerciseHistory, type ExerciseSession } from './stats';
+import { cleanVariant, pickHistory, variantOf, type Variant } from './variations';
 import { applySuggestion, suggestNext } from './progression';
 
 export async function getActiveWorkout() {
@@ -18,18 +19,63 @@ export async function startWorkout(): Promise<string> {
 /**
  * Adds an exercise to a workout. Sets are pre-filled from last time with progressive
  * overload already applied (next weight / +1 rep / deload), so you can just lift and tick.
+ * The variation used last time (grip, attachment…) carries over.
  */
 export async function addExerciseToWorkout(workoutId: string, exerciseId: string) {
   const workout = await db.workouts.get(workoutId);
   const exercise = await db.exercises.get(exerciseId);
   if (!workout || !exercise || workout.exerciseIds.includes(exerciseId)) return;
-  const history = (await exerciseHistory(exerciseId, workoutId)).filter((h) => h.workout.startedAt < workout.startedAt);
+  const history = await priorHistory(workout, exerciseId);
+  const variant = history[0] ? variantOf(history[0].workout, exerciseId) : {};
+  const base = await buildSets(workout, exercise, pickHistory(history, exerciseId, variant).sessions);
+  await db.transaction('rw', db.workouts, db.sets, async () => {
+    const patch: Partial<Workout> = { exerciseIds: [...workout.exerciseIds, exerciseId] };
+    if (Object.keys(variant).length) patch.exerciseVariants = { ...workout.exerciseVariants, [exerciseId]: variant };
+    await db.workouts.update(workoutId, patch);
+    await db.sets.bulkAdd(base);
+  });
+}
+
+/**
+ * Changes the variation of an exercise in a workout. If nothing has been ticked yet and you've done
+ * this variation before, the sets are re-filled from that session (a rope pushdown and a bar
+ * pushdown rarely use the same weight).
+ */
+export async function setExerciseVariant(workoutId: string, exerciseId: string, variant: Variant) {
+  const workout = await db.workouts.get(workoutId);
+  const exercise = await db.exercises.get(exerciseId);
+  if (!workout || !exercise) return;
+  const clean = cleanVariant(variant);
+  const exerciseVariants = { ...workout.exerciseVariants };
+  if (Object.keys(clean).length) exerciseVariants[exerciseId] = clean;
+  else delete exerciseVariants[exerciseId];
+
+  const current = await db.sets.where('[workoutId+exerciseId]').equals([workoutId, exerciseId]).toArray();
+  const { sessions, exact } = pickHistory(await priorHistory(workout, exerciseId), exerciseId, clean);
+  const refill = workout.endedAt == null && exact && !current.some((s) => s.done);
+  const sets = refill ? await buildSets(workout, exercise, sessions) : [];
+
+  await db.transaction('rw', db.workouts, db.sets, async () => {
+    await db.workouts.update(workoutId, { exerciseVariants });
+    if (refill) {
+      await db.sets.bulkDelete(current.map((s) => s.id));
+      await db.sets.bulkAdd(sets);
+    }
+  });
+}
+
+async function priorHistory(workout: Workout, exerciseId: string) {
+  return (await exerciseHistory(exerciseId, workout.id)).filter((h) => h.workout.startedAt < workout.startedAt);
+}
+
+/** Sets for a new exercise block: last session's sets with the progression suggestion applied. */
+async function buildSets(workout: Workout, exercise: Exercise, history: ExerciseSession[]): Promise<WorkoutSet[]> {
   const prev = history[0];
   const unit = ((await db.settings.get('unit'))?.value as 'kg' | 'lb' | undefined) ?? 'kg';
   const base = (prev?.sets.length ? prev.sets : [{ weight: null, reps: null, warmup: false }]).map((s, i) => ({
     id: uid(),
-    workoutId,
-    exerciseId,
+    workoutId: workout.id,
+    exerciseId: exercise.id,
     order: i,
     weight: s.weight,
     reps: s.reps,
@@ -45,10 +91,7 @@ export async function addExerciseToWorkout(workoutId: string, exerciseId: string
       s.reps = u.reps;
     }
   }
-  await db.transaction('rw', db.workouts, db.sets, async () => {
-    await db.workouts.update(workoutId, { exerciseIds: [...workout.exerciseIds, exerciseId] });
-    await db.sets.bulkAdd(base);
-  });
+  return base;
 }
 
 export async function removeExerciseFromWorkout(workoutId: string, exerciseId: string) {

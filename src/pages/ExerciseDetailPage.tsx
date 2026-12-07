@@ -11,6 +11,7 @@ import { ExerciseForm } from '../components/ExerciseForm';
 import { ProgressChart, type Point } from '../components/ProgressChart';
 import { toggleFavorite } from '../lib/exercises';
 import { headsForExercise, HEAD_BY_KEY } from '../lib/anatomy';
+import { pickHistory, variantKey, variantLabel, variantOf, variantsUsed } from '../lib/variations';
 import { isStalled, repMax, suggestNext, DEFAULT_REP_MAX, DEFAULT_REP_MIN, defaultIncrement } from '../lib/progression';
 
 type Metric = 'weight' | 'e1rm' | 'volume';
@@ -21,13 +22,18 @@ export default function ExerciseDetailPage() {
   const { unit } = useSettings();
   const [editing, setEditing] = useState(false);
   const [metric, setMetric] = useState<Metric>('weight');
+  const [vFilter, setVFilter] = useState<string | null>(null);
   const exercise = useLiveQuery(async () => (await db.exercises.get(id!)) ?? null, [id]);
   const history = useLiveQuery(() => exerciseHistory(id!), [id]);
 
   if (exercise === undefined) return null;
   if (exercise === null) return <div className="page muted">Exercise not found.</div>;
-  const finished = (history ?? []).filter((h) => h.workout.endedAt);
+  const allFinished = (history ?? []).filter((h) => h.workout.endedAt);
+  const used = variantsUsed(allFinished, exercise.id);
+  const filter = used.some((u) => u.key === vFilter) ? vFilter : null;
+  const finished = filter == null ? allFinished : allFinished.filter((h) => variantKey(variantOf(h.workout, exercise.id)) === filter);
   const sum = summarize(finished);
+  const tagOf = (h: (typeof finished)[number]) => (used.length > 1 ? variantLabel(variantOf(h.workout, exercise.id)) : '');
 
   const points: Point[] = [...finished].reverse().flatMap((h) => {
     const working = h.sets.filter((s) => !s.warmup && s.weight != null && s.reps != null);
@@ -99,11 +105,27 @@ export default function ExerciseDetailPage() {
       )}
       {exercise.notes && <p className="notes-view">{exercise.notes}</p>}
 
+      {used.length > 1 && (
+        <div className="chips scroll-x var-filter" role="group" aria-label="Filter by variation">
+          <button className={`chip ${filter == null ? 'on' : ''}`} onClick={() => setVFilter(null)}>
+            All variations
+          </button>
+          {used.map((u) => (
+            <button key={u.key} className={`chip ${filter === u.key ? 'on' : ''}`} onClick={() => setVFilter(u.key)}>
+              {variantLabel(u.variant) || 'No variation set'} <span className="chip-sub">{u.count}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {sum ? (
         <>
           <section className="card last-card">
             <div className="last-card-head">
-              <span className="eyebrow">Last time · {relativeDays(sum.lastDate)}</span>
+              <span className="eyebrow">
+                Last time · {relativeDays(sum.lastDate)}
+                {tagOf(finished[0]) ? ` · ${tagOf(finished[0])}` : ''}
+              </span>
               <span className="muted small">{formatDate(sum.lastDate)}</span>
             </div>
             <div className="last-big">
@@ -119,15 +141,22 @@ export default function ExerciseDetailPage() {
           </section>
 
           {(() => {
-            const sug = suggestNext(finished[0].sets, exercise, unit, finished.map((h) => h.sets));
-            const stalled = isStalled(finished.map((h) => h.sets));
+            // Target for the way you did it last time (same grip/attachment).
+            const same = pickHistory(finished, exercise.id, variantOf(finished[0].workout, exercise.id)).sessions;
+            const sug = suggestNext(same[0].sets, exercise, unit, same.map((h) => h.sets));
+            const stalled = isStalled(same.map((h) => h.sets));
             const min = exercise.repMin ?? DEFAULT_REP_MIN;
             const max = exercise.repMax ?? DEFAULT_REP_MAX;
             const inc = exercise.increment ?? defaultIncrement(exercise.equipment, unit);
             return (
               <section className="card next-session">
                 <div className="last-card-head">
-                  <span className="eyebrow">Next session</span>
+                  <span className="eyebrow">
+                    Next session
+                    {variantLabel(variantOf(finished[0].workout, exercise.id))
+                      ? ` · ${variantLabel(variantOf(finished[0].workout, exercise.id))}`
+                      : ''}
+                  </span>
                   {stalled && <span className="status warn small">⏸ Stalled</span>}
                 </div>
                 {sug ? (
@@ -231,6 +260,9 @@ export default function ExerciseDetailPage() {
                     <strong>{formatDate(h.workout.startedAt)}</strong>
                     <span className="muted small">{h.workout.name || defaultWorkoutName(h.workout.startedAt)}</span>
                   </div>
+                  {variantLabel(variantOf(h.workout, exercise.id)) && (
+                    <span className="var-tag">{variantLabel(variantOf(h.workout, exercise.id))}</span>
+                  )}
                   {h.workout.exerciseNotes?.[exercise.id] && (
                     <div className="last-note">📝 {h.workout.exerciseNotes[exercise.id]}</div>
                   )}

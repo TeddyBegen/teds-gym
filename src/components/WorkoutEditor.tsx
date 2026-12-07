@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Exercise, type Workout, type WorkoutSet } from '../lib/db';
 import { exerciseHistory, type ExerciseSession } from '../lib/stats';
-import { addExerciseToWorkout, addSet, moveExercise, removeExerciseFromWorkout } from '../lib/workout';
+import { addExerciseToWorkout, addSet, moveExercise, removeExerciseFromWorkout, setExerciseVariant } from '../lib/workout';
+import { defaultDims, pickHistory, variantKey, variantLabel, variantOf } from '../lib/variations';
+import { VariantPicker, VariationToggles } from './VariantPicker';
 import { fmtNum, relativeDays } from '../lib/format';
 import { useSettings } from '../lib/settings';
 import {
@@ -127,12 +129,19 @@ function ExerciseBlock({
   const [menu, setMenu] = useState(false);
   const [video, setVideo] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
-  const history = useLiveQuery<ExerciseSession[]>(
+  const [varSettings, setVarSettings] = useState(false);
+  const allHistory = useLiveQuery<ExerciseSession[]>(
     async () =>
       (await exerciseHistory(exercise.id, workout.id)).filter((h) => h.workout.startedAt < workout.startedAt),
     [exercise.id, workout.id, workout.startedAt],
   );
+  // Compare against sessions done the same way (grip, attachment…) when there are any.
+  const variant = variantOf(workout, exercise.id);
+  const picked = allHistory ? pickHistory(allHistory, exercise.id, variant) : null;
+  const history = picked?.sessions;
+  const otherVariation = !!picked && !picked.exact && !!allHistory?.length;
   const prev = history?.[0] ?? null;
+  const prevVariant = prev ? variantLabel(variantOf(prev.workout, exercise.id)) : '';
   const prevSets = prev?.sets ?? [];
   const prevNote = prev?.workout.exerciseNotes?.[exercise.id];
   const note = workout.exerciseNotes?.[exercise.id] ?? '';
@@ -147,11 +156,15 @@ function ExerciseBlock({
   const prs = history ? findPRs(history.flatMap((h) => h.sets), sets) : new Map<string, PRKind[]>();
 
   // Announce records as they happen (not the ones already there when the screen opened).
+  // Switching variation changes what counts as a record, so re-baseline instead of celebrating.
   const announced = useRef<Set<string> | null>(null);
+  const announcedFor = useRef('');
+  const vKey = variantKey(variant);
   useEffect(() => {
     if (!history) return;
-    if (announced.current == null) {
+    if (announced.current == null || announcedFor.current !== vKey) {
       announced.current = new Set(prs.keys());
+      announcedFor.current = vKey;
       return;
     }
     for (const [id, kinds] of prs) {
@@ -199,8 +212,9 @@ function ExerciseBlock({
           )}
           {prev ? (
             <div className="last-line">
-              Last {relativeDays(prev.workout.startedAt)}:{' '}
-              <strong>{lastSummary(prev.sets, unit)}</strong>
+              Last {relativeDays(prev.workout.startedAt)}
+              {otherVariation && prevVariant ? ` (${prevVariant})` : ''}: <strong>{lastSummary(prev.sets, unit)}</strong>
+              {otherVariation && <div className="muted small">First time with this variation — compared with your last session</div>}
             </div>
           ) : (
             <div className="last-line muted">First time — no history yet</div>
@@ -219,10 +233,19 @@ function ExerciseBlock({
         </button>
       </header>
 
+      <VariantPicker
+        exercise={exercise}
+        variant={variant}
+        onChange={(v) => setExerciseVariant(workout.id, exercise.id, v)}
+      />
+
       {menu && (
         <div className="ex-menu">
           <button className="chip" onClick={() => { setNoteOpen(true); setMenu(false); }}>
             <Icon name="edit" size={16} /> Note
+          </button>
+          <button className="chip" onClick={() => { setVarSettings(!varSettings); setMenu(false); }}>
+            <Icon name="settings" size={16} /> Variations
           </button>
           <button className="chip" disabled={isFirst} onClick={() => moveExercise(workout.id, exercise.id, -1)}>
             <Icon name="up" size={16} /> Move up
@@ -238,6 +261,22 @@ function ExerciseBlock({
           >
             <Icon name="trash" size={16} /> Remove
           </button>
+        </div>
+      )}
+
+      {varSettings && (
+        <div className="var-settings">
+          <div className="set-menu-row">
+            <strong className="small">Variations for {exercise.name}</strong>
+            <button className="chip" onClick={() => setVarSettings(false)}>
+              Done
+            </button>
+          </div>
+          <VariationToggles
+            value={exercise.variationDims ?? null}
+            suggested={defaultDims(exercise)}
+            onChange={(dims) => db.exercises.update(exercise.id, { variationDims: dims ?? undefined })}
+          />
         </div>
       )}
 

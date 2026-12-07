@@ -128,7 +128,18 @@ async function restoreData(input: unknown, mode: 'replace' | 'merge' = 'replace'
       idMap.set(e.id, match.id);
       const videos = [...match.videos];
       for (const v of e.videos) if (!videos.some((x) => x.url === v.url)) videos.push(v);
-      exercises.push({ ...e, ...match, notes: match.notes || e.notes, equipment: match.equipment || e.equipment, videos });
+      const customVariants = { ...e.customVariants };
+      for (const [k, opts] of Object.entries(match.customVariants ?? {}))
+        customVariants[k] = [...new Set([...(customVariants[k] ?? []), ...opts])];
+      exercises.push({
+        ...e,
+        ...match,
+        notes: match.notes || e.notes,
+        equipment: match.equipment || e.equipment,
+        variationDims: match.variationDims ?? e.variationDims,
+        customVariants: Object.keys(customVariants).length ? customVariants : undefined,
+        videos,
+      });
     }
     await db.exercises.bulkPut(exercises);
     const mapEx = (id: string) => idMap.get(id) ?? id;
@@ -144,7 +155,10 @@ async function restoreData(input: unknown, mode: 'replace' | 'merge' = 'replace'
       const exerciseNotes = w.exerciseNotes
         ? Object.fromEntries(Object.entries(w.exerciseNotes).map(([k, v]) => [mapEx(k), v]))
         : undefined;
-      workouts.push({ ...w, exerciseIds: [...new Set(w.exerciseIds.map(mapEx))], exerciseNotes });
+      const exerciseVariants = w.exerciseVariants
+        ? Object.fromEntries(Object.entries(w.exerciseVariants).map(([k, v]) => [mapEx(k), v]))
+        : undefined;
+      workouts.push({ ...w, exerciseIds: [...new Set(w.exerciseIds.map(mapEx))], exerciseNotes, exerciseVariants });
     }
     skipped = skip.size;
     await db.workouts.bulkPut(workouts);

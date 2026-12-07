@@ -5,6 +5,8 @@ import { Sheet } from './Sheet';
 import { NumInput } from './NumInput';
 import { useSettings } from '../lib/settings';
 import { DEFAULT_REP_MAX, DEFAULT_REP_MIN, defaultIncrement } from '../lib/progression';
+import { defaultDims } from '../lib/variations';
+import { VariationToggles } from './VariantPicker';
 
 const EQUIPMENT = ['Barbell', 'Dumbbell', 'Cable', 'Machine', 'Bodyweight', 'Kettlebell', 'Band', 'Other'];
 
@@ -26,6 +28,7 @@ export function ExerciseForm({
   const [repMin, setRepMin] = useState<number | null>(null);
   const [repMax, setRepMax] = useState<number | null>(null);
   const [increment, setIncrement] = useState<number | null>(null);
+  const [dims, setDims] = useState<string[] | null>(null);
   const { unit } = useSettings();
 
   useEffect(() => {
@@ -37,6 +40,7 @@ export function ExerciseForm({
     setRepMin(exercise?.repMin ?? null);
     setRepMax(exercise?.repMax ?? null);
     setIncrement(exercise?.increment ?? null);
+    setDims(exercise?.variationDims ?? null);
   }, [open, exercise]);
 
   async function save() {
@@ -48,6 +52,7 @@ export function ExerciseForm({
       repMin: repMin || undefined,
       repMax: repMax || undefined,
       increment: increment || undefined,
+      variationDims: dims ?? undefined,
     };
     if (!data.name) return;
     let id = exercise?.id;
@@ -88,6 +93,14 @@ export function ExerciseForm({
           Notes
           <textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Seat height, grip, cues…" />
         </label>
+        <fieldset className="prog">
+          <legend>Variations to track (grip, attachment…)</legend>
+          <VariationToggles
+            value={dims}
+            suggested={defaultDims({ name: name.trim(), muscle, equipment: equipment || undefined })}
+            onChange={setDims}
+          />
+        </fieldset>
         <fieldset className="prog">
           <legend>Progression (for “next weight” suggestions)</legend>
           <div className="prog-grid">

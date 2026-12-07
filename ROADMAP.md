@@ -25,6 +25,13 @@ and finishing a workout just dropped you on the history page.
 - **Merge** restore (keeps this phone's data and matches exercises by name, so a new phone doesn't get duplicates) or **Replace**. Both are snapshotted, so they can be undone.
 - *Copy as text* / *Paste backup text* as a fallback when files are awkward.
 
+## Exercise variations ✅ (this change)
+
+- Each exercise card in a workout has variation chips: **Attachment** (straight bar, rope, V-handle, D-handle, lat bar, EZ bar, MAG grip, ankle strap), **Grip** (overhand, underhand, neutral, mixed, hook), **Width**, **Bench** angle, cable **Pulley** height, **Stance**, **Position** and **Sides** (single-arm/leg, alternating).
+- Which chips show is guessed from the equipment and name (cables get attachment + grip, squats get stance…). Change it per exercise via ⋯ → *Variations* or the edit form. *Add your own…* in any picker saves a custom option.
+- The variation is saved per session and carries over to next time. "Last time", the progression target and PRs compare against sessions done the same way; switching variation before ticking a set re-fills the weights from that variation's last session.
+- The exercise page can filter its stats, chart and history by variation.
+
 ## Phase 2 — Automatic form videos (YouTube API key)
 
 Already built: with a key set, opening an exercise's ▶ panel auto-finds a YouTube Short and saves it.

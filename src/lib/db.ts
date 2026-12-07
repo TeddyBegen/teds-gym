@@ -21,6 +21,10 @@ export interface Exercise {
   repMin?: number;
   repMax?: number;
   increment?: number;
+  /** Variation pickers shown for this exercise (grip, attachment…). Unset = guessed from equipment/name. */
+  variationDims?: string[];
+  /** User-added options per variation, e.g. { attachment: ['Single rope'] }. */
+  customVariants?: Record<string, string[]>;
   createdAt: number;
 }
 
@@ -35,6 +39,8 @@ export interface Workout {
   notes?: string;
   /** Per-exercise notes for this session, keyed by exerciseId. */
   exerciseNotes?: Record<string, string>;
+  /** Per-exercise variation for this session (grip, attachment…), keyed by exerciseId. */
+  exerciseVariants?: Record<string, Record<string, string>>;
 }
 
 export interface WorkoutSet {
