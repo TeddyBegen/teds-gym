@@ -19,6 +19,7 @@ import { isIOS, isStandalone } from '../lib/device';
 import { searchYouTubeShorts } from '../lib/video';
 import { DEFAULT_BAR } from '../lib/progression';
 import { NumInput } from '../components/NumInput';
+import { generateDemoData } from '../lib/demo';
 
 export default function SettingsPage() {
   const s = useSettings();
@@ -188,6 +189,27 @@ export default function SettingsPage() {
         )}
         {keyStatus && <p className="small">{keyStatus}</p>}
       </section>
+
+      {import.meta.env.DEV && (
+        <section className="card form">
+          <h2 className="section-title flush">Demo data (dev only)</h2>
+          <p className="muted small">
+            Fills this browser with 2 weeks of history: 10 sessions that follow the suggested workouts and progression.
+            Replaces the data here (a snapshot is taken first). The live app on your phone isn't affected.
+          </p>
+          <button
+            className="btn btn-ghost"
+            onClick={async () => {
+              if (!confirm('Replace the data in this browser with demo data?')) return;
+              const d = generateDemoData();
+              await importBackup({ app: 'teds-gym', version: 1, exportedAt: new Date().toISOString(), settings: [], ...d }, 'replace');
+              setMsg('Demo data loaded ✓');
+            }}
+          >
+            Load demo data
+          </button>
+        </section>
+      )}
 
       <section className="card form" id="backup">
         <h2 className="section-title flush">Backup & storage</h2>

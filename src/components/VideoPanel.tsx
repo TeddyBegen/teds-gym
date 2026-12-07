@@ -157,7 +157,7 @@ export function VideoPanel({ exercise }: { exercise: Exercise }) {
                 </a>
                 <div className="yt-meta">
                   <div className="yt-title">{r.title}</div>
-                  <div className="muted small">{r.channel}</div>
+                  <div className="muted small">{r.science && <span className="sci-badge">🔬 Science-based</span>}{r.channel}</div>
                   <button className={`chip ${saved ? 'on' : ''}`} disabled={saved} onClick={() => save(ref)}>
                     {saved ? <><Icon name="check" size={14} /> Saved</> : <><Icon name="plus" size={14} /> Save</>}
                   </button>

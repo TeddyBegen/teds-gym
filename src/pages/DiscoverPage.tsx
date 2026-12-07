@@ -124,7 +124,7 @@ export default function DiscoverPage() {
                       <img src={r.thumbnail} alt="" loading="lazy" className={mode === 'explained' ? 'wide' : ''} />
                       <div className="yt-meta">
                         <div className="yt-title">{r.title}</div>
-                        <div className="muted small">{r.channel}</div>
+                        <div className="muted small">{r.science && <span className="sci-badge">🔬 Science-based</span>}{r.channel}</div>
                       </div>
                     </button>
                   ))}

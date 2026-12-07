@@ -69,17 +69,47 @@ export interface YouTubeResult {
   title: string;
   channel: string;
   thumbnail: string;
+  /** From an evidence-based coach (Jeff Nippard, Renaissance Periodization, …). */
+  science?: boolean;
 }
 
 export type SearchMode = 'shorts' | 'explained';
+
+/**
+ * Evidence-based lifting coaches, preferred as form guides. Matched against the channel name.
+ * The first few are also named in the search itself.
+ */
+export const SCIENCE_CHANNELS = [
+  'Jeff Nippard',
+  'Renaissance Periodization',
+  'Jeremy Ethier',
+  'Squat University',
+  'Built With Science',
+  'Stronger By Science',
+  'Menno Henselmans',
+  'Barbell Medicine',
+  'Juggernaut Training Systems',
+  'Calgary Barbell',
+  '3DMJ',
+  'Mike Israetel',
+];
+const SEARCH_NAMES = SCIENCE_CHANNELS.slice(0, 4);
+
+export function isScienceChannel(channel: string): boolean {
+  const c = channel.toLowerCase();
+  return SCIENCE_CHANNELS.some((n) => c.includes(n.toLowerCase()));
+}
 
 // Cache results for the session: every search costs 100 of the 10,000 daily quota units.
 const cache = new Map<string, YouTubeResult[]>();
 
 /**
- * Search YouTube. Needs a YouTube Data API v3 key.
+ * Search YouTube for form guides. Needs a YouTube Data API v3 key.
  * - shorts: quick form demos (< 4 min)
  * - explained: longer "how to" tutorials that explain technique
+ *
+ * Videos from evidence-based coaches like Jeff Nippard come first. If the first search finds
+ * fewer than 3 of those, a normal search fills in the best other videos (one extra search).
  */
 export async function searchYouTubeShorts(
   query: string,
@@ -89,6 +119,22 @@ export async function searchYouTubeShorts(
   const cacheKey = `${mode}:${query.trim().toLowerCase()}`;
   const hit = cache.get(cacheKey);
   if (hit) return hit;
+
+  const topic = mode === 'shorts' ? `${query} form` : `how to ${query} proper form technique`;
+  const science = (await ytSearch(`${topic} (${SEARCH_NAMES.join('|')})`, apiKey, mode)).filter((r) => r.science);
+  let results = science;
+  if (science.length < 3) {
+    const general = await ytSearch(mode === 'shorts' ? `${topic} #shorts` : topic, apiKey, mode);
+    const seen = new Set(science.map((r) => r.id));
+    // Science-based videos the general search turned up count too.
+    const sorted = [...general.filter((r) => r.science), ...general.filter((r) => !r.science)];
+    results = [...science, ...sorted.filter((r) => !seen.has(r.id))];
+  }
+  cache.set(cacheKey, results);
+  return results;
+}
+
+async function ytSearch(q: string, apiKey: string, mode: SearchMode): Promise<YouTubeResult[]> {
   const params = new URLSearchParams({
     part: 'snippet',
     type: 'video',
@@ -96,10 +142,13 @@ export async function searchYouTubeShorts(
     videoEmbeddable: 'true',
     relevanceLanguage: 'en',
     maxResults: '12',
-    q: mode === 'shorts' ? `${query} form #shorts` : `how to ${query} proper form technique`,
+    q,
     key: apiKey,
   });
-  const res = await fetch(`https://www.googleapis.com/youtube/v3/search?${params}`);
+  // In `npm run dev` the request goes through Vite's proxy, which presents it as
+  // coming from the GitHub Pages site so a website-restricted key works on the PC.
+  const host = import.meta.env.DEV ? '/yt-api' : 'https://www.googleapis.com';
+  const res = await fetch(`${host}/youtube/v3/search?${params}`);
   if (!res.ok) {
     const body = await res.json().catch(() => null);
     const reason = body?.error?.errors?.[0]?.reason ?? '';
@@ -110,14 +159,15 @@ export async function searchYouTubeShorts(
     throw new Error(body?.error?.message ?? `YouTube search failed (${res.status})`);
   }
   const data = await res.json();
-  const results: YouTubeResult[] = (data.items ?? []).map((it: any) => ({
-    id: it.id.videoId,
-    title: decodeEntities(it.snippet.title),
-    channel: it.snippet.channelTitle,
-    thumbnail: it.snippet.thumbnails?.high?.url ?? it.snippet.thumbnails?.default?.url,
-  }));
-  cache.set(cacheKey, results);
-  return results;
+  return (data.items ?? [])
+    .filter((it: any) => it.id?.videoId)
+    .map((it: any) => ({
+      id: it.id.videoId,
+      title: decodeEntities(it.snippet.title),
+      channel: it.snippet.channelTitle,
+      thumbnail: it.snippet.thumbnails?.high?.url ?? it.snippet.thumbnails?.default?.url,
+      science: isScienceChannel(it.snippet.channelTitle ?? ''),
+    }));
 }
 
 export function youtubeRef(r: YouTubeResult, mode: SearchMode = 'shorts'): VideoRef {
@@ -129,6 +179,7 @@ export function youtubeRef(r: YouTubeResult, mode: SearchMode = 'shorts'): Video
 }
 
 function decodeEntities(s: string): string {
+  if (typeof document === 'undefined') return s;
   const el = document.createElement('textarea');
   el.innerHTML = s;
   return el.value;

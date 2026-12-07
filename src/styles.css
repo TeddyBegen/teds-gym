@@ -591,3 +591,14 @@ html[data-motion='off'] *, html[data-motion='off'] *::before, html[data-motion='
 /* Backup */
 .small.warn { color: var(--warm); }
 .paste-box { min-height: 200px; font-family: ui-monospace, monospace; font-size: 12px !important; }
+
+.sci-badge {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  border: 1px solid currentColor;
+}
