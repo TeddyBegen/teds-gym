@@ -14,12 +14,14 @@ import {
 } from '../lib/backup';
 import { Sheet } from '../components/Sheet';
 import { formatDate, relativeDays } from '../lib/format';
-import { setSetting, THEMES, useSettings, type ThemeName } from '../lib/settings';
+import { resolveTheme, setSetting, THEME_SCHEDULE, THEMES, useSettings, type ThemeChoice } from '../lib/settings';
 import { isIOS, isStandalone } from '../lib/device';
 import { searchYouTubeShorts } from '../lib/video';
 import { DEFAULT_BAR } from '../lib/progression';
 import { NumInput } from '../components/NumInput';
 import { generateDemoData } from '../lib/demo';
+
+const themeLabel = (key: string) => THEMES.find((t) => t.key === key)?.label ?? key;
 
 export default function SettingsPage() {
   const s = useSettings();
@@ -123,15 +125,22 @@ export default function SettingsPage() {
         <label>
           Theme
           <div className="theme-pick">
-            <select value={s.theme} onChange={(e) => setSetting('theme', e.target.value as ThemeName)}>
+            <select value={s.theme} onChange={(e) => setSetting('theme', e.target.value as ThemeChoice)}>
+              <option value="auto">Auto (time of day)</option>
               {THEMES.map((t) => (
                 <option key={t.key} value={t.key}>
                   {t.label}
                 </option>
               ))}
             </select>
-            <span className={`theme-preview sw-${s.theme}`} aria-hidden />
+            <span className={`theme-preview sw-${resolveTheme(s.theme)}`} aria-hidden />
           </div>
+          {s.theme === 'auto' && (
+            <span className="small muted">
+              Now {themeLabel(resolveTheme(s.theme))}.{' '}
+              {THEME_SCHEDULE.map(([h, t]) => `${themeLabel(t)} ${String(h).padStart(2, '0')}:00`).join(', ')}.
+            </span>
+          )}
         </label>
         <label>
           Weight unit

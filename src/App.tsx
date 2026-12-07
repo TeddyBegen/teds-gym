@@ -24,7 +24,17 @@ export default function App() {
   }, [animations]);
   // Wait for settings to load so the saved theme isn't briefly replaced by the default.
   useEffect(() => {
-    if (settingsLoaded) applyTheme(theme);
+    if (!settingsLoaded) return;
+    applyTheme(theme);
+    if (theme !== 'auto') return;
+    // Follow the time of day: check every minute and when the app comes back to the front.
+    const update = () => applyTheme('auto');
+    const timer = setInterval(update, 60_000);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', update);
+    };
   }, [theme, settingsLoaded]);
   return (
     <div className="app">

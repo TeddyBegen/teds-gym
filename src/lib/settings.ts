@@ -15,7 +15,7 @@ export interface Settings {
   backupSnoozeUntil: number;
   /** Confetti, transitions and other motion. The OS Reduce Motion setting also turns them off. */
   animations: boolean;
-  theme: ThemeName;
+  theme: ThemeChoice;
 }
 
 export type ThemeName = 'classic' | 'dawn' | 'sunrise' | 'midday' | 'sunset' | 'dusk';
@@ -29,8 +29,33 @@ export const THEMES: { key: ThemeName; label: string; color: string }[] = [
   { key: 'dusk', label: 'Dusk', color: '#05070f' },
 ];
 
+/** A fixed theme, or 'auto' to follow the time of day. */
+export type ThemeChoice = ThemeName | 'auto';
+
+/** Sky themes by local hour, used by the 'auto' theme: [first hour, theme]. */
+export const THEME_SCHEDULE: [number, ThemeName][] = [
+  [5, 'dawn'],
+  [7, 'sunrise'],
+  [10, 'midday'],
+  [16, 'sunset'],
+  [19, 'dusk'],
+];
+
+/** The sky theme for a moment in local time. */
+export function themeForTime(d: Date = new Date()): ThemeName {
+  const h = d.getHours();
+  let theme: ThemeName = 'dusk'; // before 05:00 it's still the night before
+  for (const [from, t] of THEME_SCHEDULE) if (h >= from) theme = t;
+  return theme;
+}
+
+export function resolveTheme(choice: ThemeChoice, now: Date = new Date()): ThemeName {
+  return choice === 'auto' ? themeForTime(now) : choice;
+}
+
 /** Applies a theme to the page. Also remembered locally so the next launch starts in it without a flash. */
-export function applyTheme(theme: ThemeName) {
+export function applyTheme(choice: ThemeChoice) {
+  const theme = resolveTheme(choice);
   const t = THEMES.find((x) => x.key === theme) ?? THEMES[0];
   const root = document.documentElement;
   root.dataset.theme = t.key;
@@ -39,20 +64,20 @@ export function applyTheme(theme: ThemeName) {
   const color = t.color;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
   try {
-    localStorage.setItem('theme', theme);
+    localStorage.setItem('theme', choice);
   } catch {
     /* private mode etc. */
   }
 }
 
-export function savedTheme(): ThemeName {
+export function savedTheme(): ThemeChoice {
   try {
     const t = localStorage.getItem('theme');
-    if (THEMES.some((x) => x.key === t)) return t as ThemeName;
+    if (t === 'auto' || THEMES.some((x) => x.key === t)) return t as ThemeChoice;
   } catch {
     /* ignore */
   }
-  return 'classic';
+  return 'auto';
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -65,7 +90,7 @@ export const DEFAULT_SETTINGS: Settings = {
   backupEvery: 'week',
   backupSnoozeUntil: 0,
   animations: true,
-  theme: 'classic',
+  theme: 'auto',
 };
 
 export function useSettings(): Settings {
