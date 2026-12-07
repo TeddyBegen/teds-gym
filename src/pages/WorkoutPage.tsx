@@ -6,6 +6,7 @@ import { addExerciseToWorkout, deleteWorkout, finishWorkout, startWorkout } from
 import { defaultWorkoutName, formatDate, formatDuration, formatDurationShort } from '../lib/format';
 import { WorkoutEditor } from '../components/WorkoutEditor';
 import { NextWorkoutCard } from '../components/NextWorkoutCard';
+import { ReportBanner } from '../components/ReportBanner';
 import { Icon } from '../components/Icon';
 import { volume } from '../lib/stats';
 import { useSettings } from '../lib/settings';
@@ -104,6 +105,7 @@ function StartScreen() {
         <Icon name="plus" /> Start empty workout
       </button>
 
+      <ReportBanner />
       <NextWorkoutCard compact />
 
       {thisWeek.length > 0 && (

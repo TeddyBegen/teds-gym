@@ -23,7 +23,10 @@ Runs as an installable web app (PWA) on your phone. Works offline. All data stay
 - **Favorites** – starred exercises sit at the top of your list and the workout picker, with a ★ Favorites filter.
 - **Stats** – workouts per week, streak, average session, weekly chart (workouts/sets/volume), muscle balance vs weekly set targets, estimated 1RM/5RM/10RM per lift with progressing/stalled status, and recent PRs.
 - **Suggestions** – flags neglected muscle groups, push/pull and upper/lower imbalance, stalled lifts, and training frequency.
-- **Suggested next workout** – picks the most neglected muscle groups (skipping ones still recovering) and exercises to hit them, favoring your favorites and lifts you already do. One tap to start it.
+- **Weekly report** – after each week (Mon–Sun): workouts/sets/time vs your usual week, improvements (est. 1RM gains, PRs), every muscle group compared with *your own* usual sets and frequency (e.g. "Triceps: hit 1× (usually 2×)"), plus a breakdown by muscle head (triceps long/lateral/medial, biceps long/short/brachialis, front/side/rear delts, upper/mid/lower chest, lats/upper back, quads/hamstrings/calves…).
+- **Plan for next week** – your usual sessions repeated; if everything was hit, nothing changes. If a muscle fell short, exercises for its least-trained heads are added to the session where it fits (missed triceps on arm day → overhead extensions on arm day).
+- **Carry-over into workouts** – start an arm workout and last week's missed triceps work is recommended right there, with exercises for the head to prioritise. It disappears once covered.
+- **Suggested next workout** – for new users without a week of history yet, picks the most neglected muscle groups (skipping ones still recovering) and exercises to hit them, favoring your favorites and lifts you already do. One tap to start it.
 - **Repeat a recent workout** – one tap to start a new session with the same exercises.
 - **History** – all workouts grouped by month, with duration and every set. Past workouts can be edited.
 - **Backup / restore** – export and import everything as JSON.

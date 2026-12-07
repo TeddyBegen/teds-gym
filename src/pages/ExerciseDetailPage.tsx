@@ -10,6 +10,7 @@ import { VideoPanel } from '../components/VideoPanel';
 import { ExerciseForm } from '../components/ExerciseForm';
 import { ProgressChart, type Point } from '../components/ProgressChart';
 import { toggleFavorite } from '../lib/exercises';
+import { headsForExercise, HEAD_BY_KEY } from '../lib/anatomy';
 import { isStalled, repMax, suggestNext, DEFAULT_REP_MAX, DEFAULT_REP_MIN, defaultIncrement } from '../lib/progression';
 
 type Metric = 'weight' | 'e1rm' | 'volume';
@@ -82,6 +83,20 @@ export default function ExerciseDetailPage() {
           </button>
         </div>
       </div>
+      {headsForExercise(exercise.name).length > 0 && (
+        <div className="heads">
+          <span className="muted small">Targets:</span>
+          {headsForExercise(exercise.name).map((k, i) => {
+            const h = HEAD_BY_KEY.get(k)!;
+            return (
+              <span key={k} className={`head ${i === 0 ? 'prio' : ''}`} title={h.tip}>
+                {h.muscle !== exercise.muscle ? `${h.muscle} · ` : ''}
+                {h.label}
+              </span>
+            );
+          })}
+        </div>
+      )}
       {exercise.notes && <p className="notes-view">{exercise.notes}</p>}
 
       {sum ? (

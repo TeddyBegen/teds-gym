@@ -19,7 +19,7 @@ export const MUSCLE_TARGETS: Record<string, number> = {
 export const MAJOR_MUSCLES = Object.keys(MUSCLE_TARGETS);
 
 /** How a set counts toward muscle groups. Compound "Full body" work is split. */
-function muscleShare(muscle: string): [string, number][] {
+export function muscleShare(muscle: string): [string, number][] {
   if (muscle === 'Full body') return [['Legs', 0.5], ['Back', 0.5], ['Glutes', 0.5]];
   return MUSCLE_TARGETS[muscle] != null ? [[muscle, 1]] : [];
 }
@@ -304,7 +304,7 @@ export interface Insight {
   muscle?: string;
 }
 
-export function insights(data: Data, now = Date.now()): Insight[] {
+export function insights(data: Data, now = Date.now(), opts: { skipNeglected?: boolean } = {}): Insight[] {
   const out: Insight[] = [];
   const finished = data.workouts.filter((w) => w.endedAt);
   if (!finished.length) {
@@ -318,7 +318,7 @@ export function insights(data: Data, now = Date.now()): Insight[] {
   else out.push({ tone: 'good', title: `${thisWeek} workouts in the last 7 days 💪`, detail: 'Great consistency. Keep it up.' });
 
   const needs = muscleNeeds(data, now);
-  const neglected = needs.filter((n) => n.daysSince > 7 || n.done < n.target / 2);
+  const neglected = opts.skipNeglected ? [] : needs.filter((n) => n.daysSince > 7 || n.done < n.target / 2);
   for (const n of neglected.slice(0, 3)) {
     out.push({
       tone: 'warn',

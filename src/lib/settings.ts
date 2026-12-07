@@ -7,6 +7,8 @@ export interface Settings {
   youtubeApiKey: string;
   /** Barbell weight for the plate calculator; null = 20 kg / 45 lb. */
   barWeight: number | null;
+  /** weekStart of the last weekly report the user opened */
+  reportSeen: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -14,6 +16,7 @@ export const DEFAULT_SETTINGS: Settings = {
   restSeconds: 90,
   youtubeApiKey: '',
   barWeight: null,
+  reportSeen: 0,
 };
 
 export function useSettings(): Settings {

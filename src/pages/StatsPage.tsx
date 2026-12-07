@@ -12,6 +12,7 @@ import {
   prTimeline,
   weekStreak,
   weeklyStats,
+  type Insight,
   type TrendStatus,
 } from '../lib/analytics';
 import { repMax, PR_LABEL } from '../lib/progression';
@@ -19,6 +20,8 @@ import { fmtNum, formatDate, formatDurationShort, relativeDays } from '../lib/fo
 import { useSettings } from '../lib/settings';
 import { NextWorkoutCard } from '../components/NextWorkoutCard';
 import { Icon } from '../components/Icon';
+import { latestReport, usualWeek } from '../lib/report';
+import { startOfWeek as weekStartOf } from '../lib/analytics';
 
 const DAY = 86400000;
 const STATUS: Record<TrendStatus, { label: string; cls: string }> = {
@@ -32,7 +35,7 @@ const STATUS: Record<TrendStatus, { label: string; cls: string }> = {
 export default function StatsPage() {
   const { unit } = useSettings();
   const [metric, setMetric] = useState<'workouts' | 'sets' | 'volume'>('workouts');
-  const [range, setRange] = useState<7 | 28>(7);
+  const [range, setRange] = useState<'week' | 28>('week');
   const data = useLiveQuery(async () => {
     const [workouts, sets, exercises] = await Promise.all([db.workouts.toArray(), db.sets.toArray(), db.exercises.toArray()]);
     return { workouts, sets, exercises };
@@ -45,12 +48,21 @@ export default function StatsPage() {
   const last30 = finished.filter((w) => w.startedAt >= now - 30 * DAY);
   const mins = (ws: typeof finished) => ws.reduce((a, w) => a + (w.endedAt! - w.startedAt), 0);
   const weeks = weeklyStats(data, 12, now);
-  const ms = muscleSets(data, now - range * DAY);
+  const thisWeek = weekStartOf(now);
+  const ms = muscleSets(data, range === 'week' ? thisWeek : now - range * DAY);
   const lt = lastTrained(data);
   const trends = exerciseTrends(data, now);
   const prs = prTimeline(data).filter((p) => p.date >= now - 30 * DAY);
-  const tips = insights(data, now);
-  const factor = range / 7;
+  const report = latestReport(data, now);
+  const usual = usualWeek(data, thisWeek);
+  const reportTips: Insight[] = (report?.lacking ?? []).map((m) => ({
+    tone: 'warn',
+    muscle: m.muscle,
+    title: `${m.muscle} fell short last week`,
+    detail: `${m.reason}.${m.priority[0] ? ` Prioritise ${m.priority.map((p) => p.label.toLowerCase()).join(' & ')}: ${m.priority[0].tip}` : ''}`,
+  }));
+  const tips = [...reportTips, ...insights(data, now, { skipNeglected: !!usual })];
+  const factor = range === 'week' ? 1 : range / 7;
 
   return (
     <div className="page">
@@ -75,23 +87,42 @@ export default function StatsPage() {
         </div>
       </div>
 
+      {report && (
+        <Link to={`/report?w=${report.weekStart}`} className="card report-banner">
+          <span className="report-emoji">📊</span>
+          <span>
+            <strong>Weekly report</strong>
+            <span className="muted small">
+              {' '}
+              {new Date(report.weekStart).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} week ·{' '}
+              {report.allGood ? 'every muscle hit ✓' : `${report.lacking.map((m) => m.muscle).join(', ')} fell short`}
+            </span>
+          </span>
+          <Icon name="chevronRight" />
+        </Link>
+      )}
+
       <NextWorkoutCard />
 
       <section className="card">
         <div className="card-head">
           <h2 className="section-title flush">Muscle balance</h2>
           <div className="seg mini">
-            {([7, 28] as const).map((r) => (
+            {(['week', 28] as const).map((r) => (
               <button key={r} className={range === r ? 'on' : ''} onClick={() => setRange(r)}>
-                {r === 7 ? 'Week' : 'Month'}
+                {r === 'week' ? 'This week' : 'Month'}
               </button>
             ))}
           </div>
         </div>
-        <p className="muted small">Working sets vs a weekly target (~10–20 sets per muscle builds muscle).</p>
+        <p className="muted small">
+          {usual
+            ? `Working sets vs your usual week (average of the last ${usual.weeks} weeks).`
+            : 'Working sets vs a general weekly target (~10–20 sets per muscle builds muscle).'}
+        </p>
         <div className="balance">
           {MAJOR_MUSCLES.map((m) => {
-            const target = MUSCLE_TARGETS[m] * factor;
+            const target = Math.max(1, Math.round((usual ? usual.muscleSets[m] : MUSCLE_TARGETS[m]) * factor));
             const pct = Math.min(1, ms[m] / target);
             const cls = pct >= 1 ? 'good' : pct >= 0.5 ? 'ok' : 'low';
             return (

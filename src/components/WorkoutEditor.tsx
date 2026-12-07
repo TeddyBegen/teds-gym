@@ -22,6 +22,8 @@ import { Sheet } from './Sheet';
 import { VideoPanel } from './VideoPanel';
 import { RestTimer } from './RestTimer';
 import { unlockAudio } from '../lib/device';
+import { WorkoutRecs } from './WorkoutRecs';
+import { useAllData } from '../lib/useData';
 
 type Unit = 'kg' | 'lb';
 
@@ -32,6 +34,7 @@ export function WorkoutEditor({ workout, active }: { workout: Workout; active: b
   const settings = useSettings();
   const exercises = useLiveQuery(() => db.exercises.bulkGet(workout.exerciseIds), [workout.exerciseIds.join()]);
   const sets = useLiveQuery(() => db.sets.where('workoutId').equals(workout.id).toArray(), [workout.id]);
+  const all = useAllData();
 
   const onSetDone = useCallback(() => {
     if (!active || !settings.restSeconds) return;
@@ -66,6 +69,8 @@ export function WorkoutEditor({ workout, active }: { workout: Workout; active: b
           />
         );
       })}
+
+      {active && all && <WorkoutRecs data={all} workoutId={workout.id} />}
 
       <button className="btn btn-block btn-ghost add-ex" onClick={() => setPicking(true)}>
         <Icon name="plus" /> Add exercise

@@ -4,6 +4,9 @@ import { db } from '../lib/db';
 import { suggestNextWorkout } from '../lib/analytics';
 import { startSuggestedWorkout } from '../lib/workout';
 import { Icon } from './Icon';
+import { latestReport } from '../lib/report';
+import { WeekPlanCard } from './WeekPlan';
+import { startOfWeek } from '../lib/analytics';
 
 /** "Do this next" card: the most neglected muscle groups and exercises to hit them. */
 export function NextWorkoutCard({ compact }: { compact?: boolean }) {
@@ -13,6 +16,9 @@ export function NextWorkoutCard({ compact }: { compact?: boolean }) {
     return { workouts, sets, exercises, active: workouts.some((w) => w.endedAt == null) };
   }, []);
   if (!data) return null;
+  // Once there's a recent weekly report, follow its plan instead of generic suggestions.
+  const report = latestReport(data);
+  if (report && report.weekStart >= startOfWeek(Date.now()) - 14 * 86400000) return <WeekPlanCard data={data} report={report} />;
   const s = suggestNextWorkout(data);
   if (!s.items.length) return null;
 
