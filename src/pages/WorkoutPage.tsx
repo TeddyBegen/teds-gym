@@ -7,6 +7,7 @@ import { defaultWorkoutName, formatDate, formatDuration, formatDurationShort } f
 import { WorkoutEditor } from '../components/WorkoutEditor';
 import { NextWorkoutCard } from '../components/NextWorkoutCard';
 import { ReportBanner } from '../components/ReportBanner';
+import { BackupReminder, RestoreCard } from '../components/BackupCards';
 import { Icon } from '../components/Icon';
 import { volume } from '../lib/stats';
 import { useSettings } from '../lib/settings';
@@ -105,6 +106,8 @@ function StartScreen() {
         <Icon name="plus" /> Start empty workout
       </button>
 
+      <RestoreCard />
+      <BackupReminder />
       <ReportBanner />
       <NextWorkoutCard compact />
 

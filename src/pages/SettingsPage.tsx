@@ -1,5 +1,7 @@
-import { useRef, useState } from 'react';
-import { exportBackup, importBackup } from '../lib/backup';
+import { useEffect, useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { ensurePersistent, importBackup, listSnapshots, restoreSnapshot, saveBackupFile, BACKUP_FILENAME } from '../lib/backup';
+import { formatDate, relativeDays } from '../lib/format';
 import { setSetting, useSettings } from '../lib/settings';
 import { isIOS, isStandalone } from '../lib/device';
 import { searchYouTubeShorts } from '../lib/video';
@@ -22,28 +24,29 @@ export default function SettingsPage() {
     }
   }
 
+  const [persisted, setPersisted] = useState<boolean | null>(null);
+  useEffect(() => {
+    ensurePersistent().then(setPersisted);
+  }, []);
+  const snapshots = useLiveQuery(() => listSnapshots(), [msg]);
+
   async function doExport() {
-    const blob = await exportBackup();
-    const name = `teds-gym-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    const file = new File([blob], name, { type: 'application/json' });
-    // On iPhone the share sheet lets you save to Files / iCloud Drive or AirDrop it.
-    if (navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: "Ted's Gym backup" });
-        return;
-      } catch (e) {
-        if ((e as Error).name === 'AbortError') return;
-      }
+    const r = await saveBackupFile();
+    if (r === 'saved') setMsg('Backup saved ✓');
+  }
+
+  async function doRestore(id: number, when: number) {
+    if (!confirm(`Restore everything to how it was ${formatDate(when, { withTime: true })}? Your current data is snapshotted first, so this can be undone.`)) return;
+    try {
+      const r = await restoreSnapshot(id);
+      setMsg(`Restored ${r.workouts} workouts.`);
+    } catch (e) {
+      setMsg((e as Error).message);
     }
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
   async function doImport(file: File) {
-    if (!confirm('Importing replaces all exercises and workouts on this device. Continue?')) return;
+    if (!confirm('Restoring replaces all exercises and workouts on this device with the ones in the file (a snapshot of the current data is kept). Continue?')) return;
     try {
       const r = await importBackup(file);
       setMsg(`Imported ${r.exercises} exercises, ${r.workouts} workouts and ${r.sets} sets.`);
@@ -127,19 +130,50 @@ export default function SettingsPage() {
         {keyStatus && <p className="small">{keyStatus}</p>}
       </section>
 
-      <section className="card form">
-        <h2 className="section-title flush">Backup</h2>
+      <section className="card form" id="backup">
+        <h2 className="section-title flush">Backup & storage</h2>
+        <div className="storage-status">
+          <span className={`dot-status ${persisted ? 'good' : 'warn'}`} />
+          <span className="small">
+            {persisted
+              ? 'Data is stored permanently on this phone. The browser won\'t clear it.'
+              : persisted === false
+                ? 'Data is on this phone, but not yet marked permanent. Open the app from the home-screen icon (not Safari) to protect it.'
+                : 'Data is stored on this phone.'}
+          </span>
+        </div>
         <p className="muted small">
-          All data lives on this device (in the browser). Export a backup now and then, and use it to move to a new phone.
+          Removing the app from your home screen deletes its data. A backup file saved in <b>Files</b> (On My iPhone or iCloud
+          Drive) survives that. Tap <b>Save backup → Save to Files</b> and choose the same folder each time to replace the
+          previous <code>{BACKUP_FILENAME}</code>.
         </p>
+        <div className="muted small">
+          Last backup: <strong>{s.lastBackupAt ? `${relativeDays(s.lastBackupAt)} (${formatDate(s.lastBackupAt, { withTime: true })})` : 'never'}</strong>
+        </div>
         <div className="btn-row">
-          <button className="btn" onClick={doExport}>
-            Export backup
+          <button className="btn btn-accent" onClick={doExport}>
+            Save backup
           </button>
           <button className="btn btn-ghost" onClick={() => fileRef.current?.click()}>
-            Import backup
+            Restore from file
           </button>
         </div>
+        <label>
+          Remind me to back up
+          <div className="seg">
+            {(
+              [
+                ['workout', 'After workouts'],
+                ['week', 'Weekly'],
+                ['off', 'Never'],
+              ] as const
+            ).map(([k, label]) => (
+              <button key={k} className={s.backupEvery === k ? 'on' : ''} onClick={() => setSetting('backupEvery', k)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </label>
         <input
           ref={fileRef}
           type="file"
@@ -152,6 +186,31 @@ export default function SettingsPage() {
           }}
         />
         {msg && <p className="small">{msg}</p>}
+
+        <h3 className="section-title flush">Automatic snapshots</h3>
+        <p className="muted small">
+          The app keeps its own copies (daily, after each workout, and before any restore) so you can undo mistakes like a
+          deleted workout. These live inside the app, so they don't replace a Files backup.
+        </p>
+        {snapshots?.length ? (
+          <ul className="list snapshots">
+            {snapshots.map((sn) => (
+              <li key={sn.id} className="snap-row">
+                <div className="row-main">
+                  <div className="row-title">{formatDate(sn.createdAt, { withTime: true })}</div>
+                  <div className="row-sub">
+                    {sn.reason} · {sn.workouts} workouts
+                  </div>
+                </div>
+                <button className="chip" onClick={() => doRestore(sn.id!, sn.createdAt)}>
+                  Restore
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted small">No snapshots yet. The first one is made after your first workout.</p>
+        )}
       </section>
 
       <p className="muted small center">

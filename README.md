@@ -29,7 +29,7 @@ Runs as an installable web app (PWA) on your phone. Works offline. All data stay
 - **Suggested next workout** – for new users without a week of history yet, picks the most neglected muscle groups (skipping ones still recovering) and exercises to hit them, favoring your favorites and lifts you already do. One tap to start it.
 - **Repeat a recent workout** – one tap to start a new session with the same exercises.
 - **History** – all workouts grouped by month, with duration and every set. Past workouts can be edited.
-- **Backup / restore** – export and import everything as JSON.
+- **Local storage & backups** – everything stays on the phone (no cloud). Automatic in-app snapshots (daily, after each workout, before deletes/restores) let you undo mistakes; a reminder nudges you to save `TedsGym-backup.json` to Files, and a fresh install offers to restore it.
 - kg or lb.
 
 ## Install on iPhone
@@ -38,7 +38,7 @@ Runs as an installable web app (PWA) on your phone. Works offline. All data stay
 2. Tap **Share** → **Add to Home Screen** → **Add**.
 3. Launch *Ted's Gym* from the home screen. It runs full-screen, works offline and keeps the screen awake during a workout.
 
-> Always use it from the home-screen icon: Safari can clear data for websites you haven't opened in a while, but home-screen apps are exempt. Data is stored on the phone (IndexedDB). Use **Settings → Export backup** now and then; on iPhone it opens the share sheet so you can save it to Files/iCloud Drive.
+> Always use it from the home-screen icon: Safari can clear data for websites you haven't opened in a while, but home-screen apps are exempt. Data is stored on the phone (IndexedDB). Removing the home-screen app deletes its data, including in-app snapshots, so keep a Files backup: **Settings → Backup & storage → Save backup → Save to Files**, choosing the same folder each time to replace the previous file. The app reminds you weekly (or after every workout, or never).
 
 Also works on Android (Chrome → ⋮ → Install app) and desktop browsers.
 

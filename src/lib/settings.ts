@@ -9,6 +9,10 @@ export interface Settings {
   barWeight: number | null;
   /** weekStart of the last weekly report the user opened */
   reportSeen: number;
+  /** When a backup file was last saved outside the app */
+  lastBackupAt: number;
+  backupEvery: 'workout' | 'week' | 'off';
+  backupSnoozeUntil: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -17,6 +21,9 @@ export const DEFAULT_SETTINGS: Settings = {
   youtubeApiKey: '',
   barWeight: null,
   reportSeen: 0,
+  lastBackupAt: 0,
+  backupEvery: 'week',
+  backupSnoozeUntil: 0,
 };
 
 export function useSettings(): Settings {

@@ -4,13 +4,13 @@ import { HashRouter } from 'react-router-dom';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App';
 import './styles.css';
+import { autoSnapshot, ensurePersistent } from './lib/backup';
 
 registerSW({ immediate: true });
 
-if (navigator.storage?.persist) {
-  // Ask the browser not to evict our IndexedDB data under storage pressure.
-  navigator.storage.persist().catch(() => {});
-}
+// Ask the browser not to evict our data, and keep a daily in-app snapshot.
+void ensurePersistent();
+void autoSnapshot().catch(() => {});
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

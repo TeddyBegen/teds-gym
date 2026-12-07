@@ -389,3 +389,15 @@ section.card > .seg, section.card > .yt-results, section.card > .btn { margin-to
 .rec-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .rec-x { margin-left: auto; width: 28px; height: 28px; }
 .chip-sub { font-weight: 400; opacity: 0.8; }
+
+/* Backup */
+.backup-card, .restore-card { display: flex; flex-direction: column; gap: 10px; }
+.backup-card { border-color: #5b9dff; }
+.restore-card p { margin: 0; }
+.backup-head { display: flex; gap: 12px; align-items: flex-start; }
+.storage-status { display: flex; gap: 10px; align-items: flex-start; }
+.dot-status { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; flex: none; background: var(--muted); }
+.dot-status.good { background: #3ecf6e; }
+.dot-status.warn { background: var(--accent); }
+.snap-row { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-bottom: 1px solid var(--border); }
+code { font-size: 0.85em; background: var(--surface-2); padding: 1px 5px; border-radius: 5px; }

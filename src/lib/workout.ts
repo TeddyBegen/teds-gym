@@ -89,6 +89,12 @@ export async function addSet(workoutId: string, exerciseId: string) {
 }
 
 export async function finishWorkout(workoutId: string) {
+  await finishWorkoutInner(workoutId);
+  const { takeSnapshot } = await import('./backup');
+  await takeSnapshot('Workout finished').catch(() => {});
+}
+
+async function finishWorkoutInner(workoutId: string) {
   await db.transaction('rw', db.workouts, db.sets, async () => {
     // Drop sets that were never completed so history stays clean.
     await db.sets.where('workoutId').equals(workoutId).filter((s) => !s.done).delete();
@@ -103,6 +109,11 @@ export async function finishWorkout(workoutId: string) {
 }
 
 export async function deleteWorkout(workoutId: string) {
+  const w = await db.workouts.get(workoutId);
+  if (w?.endedAt) {
+    const { takeSnapshot } = await import('./backup');
+    await takeSnapshot('Before deleting a workout').catch(() => {});
+  }
   await db.transaction('rw', db.workouts, db.sets, async () => {
     await db.sets.where('workoutId').equals(workoutId).delete();
     await db.workouts.delete(workoutId);
