@@ -1,4 +1,5 @@
-import { NavLink, Route, Routes } from 'react-router-dom';
+import { useEffect } from 'react';
+import { NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './lib/db';
 import WorkoutPage from './pages/WorkoutPage';
@@ -11,23 +12,31 @@ import DiscoverPage from './pages/DiscoverPage';
 import StatsPage from './pages/StatsPage';
 import ReportPage from './pages/ReportPage';
 import { Icon } from './components/Icon';
+import { useSettings } from './lib/settings';
 
 export default function App() {
   const active = useLiveQuery(() => db.workouts.filter((w) => w.endedAt == null).count(), []);
+  const location = useLocation();
+  const { animations } = useSettings();
+  useEffect(() => {
+    document.documentElement.dataset.motion = animations ? 'on' : 'off';
+  }, [animations]);
   return (
     <div className="app">
       <main className="main">
-        <Routes>
-          <Route path="/" element={<WorkoutPage />} />
-          <Route path="/exercises" element={<ExercisesPage />} />
-          <Route path="/exercises/:id" element={<ExerciseDetailPage />} />
-          <Route path="/history" element={<HistoryPage />} />
-          <Route path="/history/:id" element={<HistoryDetailPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
-          <Route path="/discover" element={<DiscoverPage />} />
-          <Route path="/stats" element={<StatsPage />} />
-          <Route path="/report" element={<ReportPage />} />
-        </Routes>
+        <div key={location.pathname} className="route">
+          <Routes location={location}>
+            <Route path="/" element={<WorkoutPage />} />
+            <Route path="/exercises" element={<ExercisesPage />} />
+            <Route path="/exercises/:id" element={<ExerciseDetailPage />} />
+            <Route path="/history" element={<HistoryPage />} />
+            <Route path="/history/:id" element={<HistoryDetailPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/discover" element={<DiscoverPage />} />
+            <Route path="/stats" element={<StatsPage />} />
+            <Route path="/report" element={<ReportPage />} />
+          </Routes>
+        </div>
       </main>
       <nav className="tabbar">
         <NavLink to="/" end>

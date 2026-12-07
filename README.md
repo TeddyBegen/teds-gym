@@ -29,7 +29,8 @@ Runs as an installable web app (PWA) on your phone. Works offline. All data stay
 - **Suggested next workout** – for new users without a week of history yet, picks the most neglected muscle groups (skipping ones still recovering) and exercises to hit them, favoring your favorites and lifts you already do. One tap to start it.
 - **Repeat a recent workout** – one tap to start a new session with the same exercises.
 - **History** – all workouts grouped by month, with duration and every set. Past workouts can be edited.
-- **Local storage & backups** – everything stays on the phone (no cloud). Automatic in-app snapshots (daily, after each workout, before deletes/restores) let you undo mistakes; a reminder nudges you to save `TedsGym-backup.json` to Files, and a fresh install offers to restore it.
+- **Local storage & backups** – everything stays on the phone (no cloud). Automatic in-app snapshots (daily, after each workout, before deletes/restores) let you undo mistakes; a reminder nudges you to save `TedsGym-backup.json` to Files, and a fresh install offers to restore it. Restoring from a file shows a preview and can **merge** (keeps what's on the phone; exercises are matched by name, so a new phone doesn't get duplicates) or **replace**. If Files is awkward, *Copy as text* / *Paste backup text* works through Notes.
+- **Celebrations** – sets pop when ticked, PRs fire confetti, the rest timer counts down and shouts GO, and finishing a workout shows a trophy screen with your stats and new records. Can be turned off in Settings (and respects Reduce Motion).
 - kg or lb.
 
 ## Install on iPhone

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../lib/db';
 import { deleteWorkout, setWorkoutTimes } from '../lib/workout';
@@ -8,6 +8,7 @@ import { volume } from '../lib/stats';
 import { useSettings } from '../lib/settings';
 import { WorkoutEditor } from '../components/WorkoutEditor';
 import { Icon } from '../components/Icon';
+import { Celebration } from '../components/Celebration';
 
 function toLocalInput(ts: number) {
   const d = new Date(ts);
@@ -20,6 +21,7 @@ export default function HistoryDetailPage() {
   const navigate = useNavigate();
   const { unit } = useSettings();
   const [editTimes, setEditTimes] = useState(false);
+  const [params, setParams] = useSearchParams();
   const workout = useLiveQuery(async () => (await db.workouts.get(id!)) ?? null, [id]);
   const sets = useLiveQuery(() => db.sets.where('workoutId').equals(id!).toArray(), [id]) ?? [];
 
@@ -90,6 +92,10 @@ export default function HistoryDetailPage() {
       >
         Delete workout
       </button>
+
+      {params.has('celebrate') && workout.endedAt && sets.length > 0 && (
+        <Celebration workout={workout} sets={sets} unit={unit} onClose={() => setParams({}, { replace: true })} />
+      )}
     </div>
   );
 }

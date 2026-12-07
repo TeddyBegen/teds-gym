@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { formatDuration } from '../lib/format';
 import { alertDone } from '../lib/device';
 
+const GO_WORDS = ['GO!', "Let's go!", 'Lift time!', 'Next set!'];
+
 export function RestTimer({
   endsAt,
   total,
@@ -14,33 +16,59 @@ export function RestTimer({
   onDone: () => void;
 }) {
   const [now, setNow] = useState(Date.now());
+  const [phase, setPhase] = useState<'run' | 'go' | 'out'>('run');
+  const [goWord] = useState(() => GO_WORDS[(Math.random() * GO_WORDS.length) | 0]);
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(t);
   }, []);
   const left = endsAt - now;
+  const finished = left <= 0;
+
   useEffect(() => {
-    if (left <= 0) {
-      alertDone();
-      onDone();
+    if (!finished || phase !== 'run') return;
+    alertDone();
+    setPhase('go');
+  }, [finished]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Show the "GO" burst briefly, then slide out.
+  useEffect(() => {
+    if (phase === 'go') {
+      const t = setTimeout(() => setPhase('out'), 1300);
+      return () => clearTimeout(t);
     }
-  }, [left <= 0]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (phase === 'out') {
+      const t = setTimeout(onDone, 220);
+      return () => clearTimeout(t);
+    }
+  }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pct = Math.max(0, Math.min(1, left / (total * 1000)));
+  const urgent = !finished && left <= 5000;
+  const secs = Math.ceil(left / 1000);
+
   return (
-    <div className="rest">
+    <div className={`rest ${urgent ? 'urgent' : ''} ${phase}`}>
       <div className="rest-bar" style={{ width: `${pct * 100}%` }} />
-      <span className="rest-label">Rest</span>
-      <button className="chip" onClick={() => onChange(endsAt - 15000)}>
-        −15
-      </button>
-      <strong className="rest-time">{formatDuration(left)}</strong>
-      <button className="chip" onClick={() => onChange(endsAt + 15000)}>
-        +15
-      </button>
-      <button className="chip" onClick={onDone}>
-        Skip
-      </button>
+      {phase === 'run' ? (
+        <>
+          <span className="rest-label">Rest</span>
+          <button className="chip" onClick={() => onChange(endsAt - 15000)}>
+            −15
+          </button>
+          <strong key={urgent ? secs : 'n'} className={`rest-time ${urgent ? 'tick' : ''}`}>
+            {formatDuration(left)}
+          </strong>
+          <button className="chip" onClick={() => onChange(endsAt + 15000)}>
+            +15
+          </button>
+          <button className="chip" onClick={() => setPhase('out')}>
+            Skip
+          </button>
+        </>
+      ) : (
+        <strong className="rest-go">💪 {goWord}</strong>
+      )}
     </div>
   );
 }

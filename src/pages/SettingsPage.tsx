@@ -1,6 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ensurePersistent, importBackup, listSnapshots, restoreSnapshot, saveBackupFile, BACKUP_FILENAME } from '../lib/backup';
+import {
+  copyBackupText,
+  ensurePersistent,
+  importBackup,
+  listSnapshots,
+  parseBackup,
+  restoreSnapshot,
+  saveBackupFile,
+  useBackupFile,
+  BACKUP_FILENAME,
+  type BackupData,
+} from '../lib/backup';
+import { Sheet } from '../components/Sheet';
 import { formatDate, relativeDays } from '../lib/format';
 import { setSetting, useSettings } from '../lib/settings';
 import { isIOS, isStandalone } from '../lib/device';
@@ -30,9 +42,40 @@ export default function SettingsPage() {
   }, []);
   const snapshots = useLiveQuery(() => listSnapshots(), [msg]);
 
-  async function doExport() {
-    const r = await saveBackupFile();
-    if (r === 'saved') setMsg('Backup saved ✓');
+  // Prepared ahead of time: iOS only opens the share sheet if it's called straight from the tap.
+  const file = useBackupFile();
+  const [pending, setPending] = useState<{ data: BackupData; name: string } | null>(null);
+  const [pasting, setPasting] = useState(false);
+  const [pasted, setPasted] = useState('');
+
+  function doExport() {
+    if (!file) return;
+    setMsg('');
+    void saveBackupFile(file).then((r) => {
+      if (r === 'saved') setMsg('Backup saved ✓');
+      if (r === 'failed') setMsg("The share sheet didn't open. Try again, or tap “Copy as text” and paste it into Notes.");
+    });
+  }
+
+  async function doCopy() {
+    if (!file) return;
+    try {
+      await copyBackupText(file);
+      setMsg('Backup copied ✓ Paste it into a note or message to keep it safe.');
+    } catch {
+      setMsg("Couldn't access the clipboard.");
+    }
+  }
+
+  function choose(text: string, name: string) {
+    try {
+      setPending({ data: parseBackup(text), name });
+      setMsg('');
+      return true;
+    } catch (e) {
+      setMsg((e as Error).message);
+      return false;
+    }
   }
 
   async function doRestore(id: number, when: number) {
@@ -45,14 +88,20 @@ export default function SettingsPage() {
     }
   }
 
-  async function doImport(file: File) {
-    if (!confirm('Restoring replaces all exercises and workouts on this device with the ones in the file (a snapshot of the current data is kept). Continue?')) return;
+  async function doImport(mode: 'merge' | 'replace') {
+    if (!pending) return;
+    if (mode === 'replace' && !confirm('Replace all exercises and workouts on this phone with the backup? A snapshot of the current data is kept, so this can be undone.'))
+      return;
     try {
-      const r = await importBackup(file);
-      setMsg(`Imported ${r.exercises} exercises, ${r.workouts} workouts and ${r.sets} sets.`);
+      const r = await importBackup(pending.data, mode);
+      setMsg(
+        `Restored ${r.workouts} workouts and ${r.sets} sets ✓` +
+          (r.skipped ? ` (skipped ${r.skipped} unfinished workout because one is in progress here)` : ''),
+      );
     } catch (e) {
-      setMsg((e as Error).message);
+      setMsg(`Restore failed: ${(e as Error).message}`);
     }
+    setPending(null);
   }
 
   return (
@@ -98,6 +147,16 @@ export default function SettingsPage() {
               </option>
             ))}
           </select>
+        </label>
+        <label>
+          Fun animations
+          <div className="seg">
+            {[true, false].map((on) => (
+              <button key={String(on)} className={s.animations === on ? 'on' : ''} onClick={() => setSetting('animations', on)}>
+                {on ? 'On 🎉' : 'Off'}
+              </button>
+            ))}
+          </div>
         </label>
       </section>
 
@@ -151,11 +210,19 @@ export default function SettingsPage() {
           Last backup: <strong>{s.lastBackupAt ? `${relativeDays(s.lastBackupAt)} (${formatDate(s.lastBackupAt, { withTime: true })})` : 'never'}</strong>
         </div>
         <div className="btn-row">
-          <button className="btn btn-accent" onClick={doExport}>
+          <button className="btn btn-accent" onClick={doExport} disabled={!file}>
             Save backup
           </button>
           <button className="btn btn-ghost" onClick={() => fileRef.current?.click()}>
             Restore from file
+          </button>
+        </div>
+        <div className="btn-row">
+          <button className="btn btn-small btn-text" onClick={doCopy} disabled={!file}>
+            Copy as text
+          </button>
+          <button className="btn btn-small btn-text" onClick={() => setPasting(true)}>
+            Paste backup text
           </button>
         </div>
         <details className="howto">
@@ -200,12 +267,12 @@ export default function SettingsPage() {
         <input
           ref={fileRef}
           type="file"
-          accept="application/json,.json"
           hidden
-          onChange={(e) => {
+          onChange={async (e) => {
+            // No `accept` filter: iOS greys out backup files in the Files picker when it's set.
             const f = e.target.files?.[0];
-            if (f) doImport(f);
             e.target.value = '';
+            if (f) choose(await f.text(), f.name);
           }}
         />
         {msg && <p className="small">{msg}</p>}
@@ -239,6 +306,62 @@ export default function SettingsPage() {
       <p className="muted small center">
         Ted's Gym · iPhone: Safari → Share → “Add to Home Screen”.
       </p>
+
+      <Sheet open={!!pending} onClose={() => setPending(null)} title="Restore backup">
+        {pending && (
+          <>
+            <p className="small muted">
+              {pending.name}
+              {pending.data.exportedAt && ` · saved ${formatDate(new Date(pending.data.exportedAt).getTime(), { withTime: true })}`}
+            </p>
+            <div className="kpis three">
+              <div className="kpi">
+                <div className="kpi-val">{pending.data.workouts.filter((w) => w.endedAt).length}</div>
+                <div className="kpi-label">workouts</div>
+              </div>
+              <div className="kpi">
+                <div className="kpi-val">{pending.data.sets.length}</div>
+                <div className="kpi-label">sets</div>
+              </div>
+              <div className="kpi">
+                <div className="kpi-val">{pending.data.exercises.length}</div>
+                <div className="kpi-label">exercises</div>
+              </div>
+            </div>
+            <button className="btn btn-accent btn-block" onClick={() => doImport('merge')}>
+              Merge with this phone
+            </button>
+            <p className="small muted">
+              Keeps everything already here and adds the backup's history. Exercises with the same name are combined.
+            </p>
+            <button className="btn btn-block btn-ghost danger" onClick={() => doImport('replace')}>
+              Replace everything
+            </button>
+            <p className="small muted">Makes this phone exactly like the backup. A snapshot is kept, so it can be undone.</p>
+          </>
+        )}
+      </Sheet>
+
+      <Sheet open={pasting} onClose={() => setPasting(false)} title="Paste backup text">
+        <textarea
+          className="paste-box"
+          placeholder='{"app":"teds-gym", …}'
+          value={pasted}
+          onChange={(e) => setPasted(e.target.value)}
+        />
+        <button
+          className="btn btn-accent btn-block"
+          disabled={!pasted.trim()}
+          onClick={() => {
+            if (choose(pasted, 'Pasted backup')) {
+              setPasting(false);
+              setPasted('');
+            }
+          }}
+        >
+          Continue
+        </button>
+      </Sheet>
     </div>
   );
 }

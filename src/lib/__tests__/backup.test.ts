@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../db';
-import { autoSnapshot, backupData, importBackup, listSnapshots, restoreSnapshot, takeSnapshot } from '../backup';
+import { autoSnapshot, backupData, importBackup, listSnapshots, parseBackup, restoreSnapshot, takeSnapshot } from '../backup';
+import { exerciseHistory } from '../stats';
 import { addExerciseToWorkout, deleteWorkout, finishWorkout, startWorkout } from '../workout';
 
 async function logOne() {
@@ -59,5 +60,55 @@ describe('backups & snapshots', () => {
     expect((await listSnapshots()).length).toBe(before); // recent one exists
     for (let i = 0; i < 20; i++) await takeSnapshot('test');
     expect((await listSnapshots()).length).toBe(14);
+  });
+
+  it('merging onto a new phone matches exercises by name instead of duplicating them', async () => {
+    const oldBench = (await db.exercises.where('name').equals('Bench Press').first())!.id;
+    await logOne();
+    const json = JSON.stringify(await backupData());
+    const exerciseCount = await db.exercises.count();
+
+    // New phone: built-in exercises get fresh ids, and a workout was already logged here.
+    await db.delete();
+    await db.open();
+    const newBench = (await db.exercises.where('name').equals('Bench Press').first())!.id;
+    expect(newBench).not.toBe(oldBench);
+    await logOne();
+
+    const r = await importBackup(json, 'merge');
+    expect(r.workouts).toBe(1);
+    expect(await db.exercises.count()).toBe(exerciseCount);
+    expect(await db.workouts.count()).toBe(2);
+    expect(await exerciseHistory(newBench)).toHaveLength(2);
+    expect(await db.sets.where('exerciseId').equals(oldBench).count()).toBe(0);
+  });
+
+  it('merge never creates a second in-progress workout', async () => {
+    await startWorkout();
+    const json = JSON.stringify(await backupData());
+    await db.workouts.clear();
+    await startWorkout();
+    const r = await importBackup(json, 'merge');
+    expect(r.skipped).toBe(1);
+    expect(await db.workouts.filter((w) => w.endedAt == null).count()).toBe(1);
+  });
+
+  it('repairs damaged backups instead of failing the whole restore', () => {
+    const d = parseBackup(
+      '﻿' +
+        JSON.stringify({
+          app: 'teds-gym',
+          exercises: [{ id: 'e', name: 'X' }, { name: 'no id' }],
+          workouts: [{ id: 'w', startedAt: 5, endedAt: 9 }],
+          sets: [
+            { id: 's', workoutId: 'w', exerciseId: 'e', weight: 10, reps: 5, done: true, performedAt: 123 },
+            { id: 'orphan', workoutId: 'gone', exerciseId: 'e' },
+          ],
+        }),
+    );
+    expect(d.exercises).toHaveLength(1);
+    expect(d.exercises[0].videos).toEqual([]);
+    expect(d.sets.map((x) => x.id)).toEqual(['s']);
+    expect(d.sets[0].performedAt).toBe(5); // re-derived from the workout so history finds it
   });
 });

@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../lib/db';
-import { importBackup, saveBackupFile } from '../lib/backup';
+import { importBackup, saveBackupFile, useBackupFile } from '../lib/backup';
 import { setSetting, useSettings } from '../lib/settings';
 import { relativeDays } from '../lib/format';
 import { Icon } from './Icon';
+import { Link } from 'react-router-dom';
 
 const DAY = 86400000;
 
@@ -15,7 +16,8 @@ export function BackupReminder() {
     const ws = await db.workouts.toArray();
     return Math.max(0, ...ws.filter((w) => w.endedAt).map((w) => w.endedAt!));
   }, []);
-  const [busy, setBusy] = useState(false);
+  const file = useBackupFile();
+  const [failed, setFailed] = useState(false);
   if (newest === undefined || s.backupEvery === 'off' || !newest) return null;
   const now = Date.now();
   const unsaved = newest > s.lastBackupAt;
@@ -37,10 +39,10 @@ export function BackupReminder() {
       <div className="btn-row">
         <button
           className="btn btn-accent"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            await saveBackupFile().finally(() => setBusy(false));
+          disabled={!file}
+          onClick={() => {
+            // No awaits before this call: iOS only opens the share sheet straight from the tap.
+            if (file) void saveBackupFile(file).then((r) => setFailed(r === 'failed'));
           }}
         >
           <Icon name="check" size={16} /> Save backup
@@ -49,6 +51,11 @@ export function BackupReminder() {
           Later
         </button>
       </div>
+      {failed && (
+        <p className="small warn">
+          The share sheet didn't open. Try again, or use <Link to="/settings#backup">Settings → Copy as text</Link>.
+        </p>
+      )}
     </section>
   );
 }
@@ -69,7 +76,6 @@ export function RestoreCard() {
       <input
         ref={ref}
         type="file"
-        accept="application/json,.json"
         hidden
         onChange={async (e) => {
           const f = e.target.files?.[0];

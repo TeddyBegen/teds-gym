@@ -13,6 +13,8 @@ export interface Settings {
   lastBackupAt: number;
   backupEvery: 'workout' | 'week' | 'off';
   backupSnoozeUntil: number;
+  /** Confetti, transitions and other motion. The OS Reduce Motion setting also turns them off. */
+  animations: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -24,6 +26,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lastBackupAt: 0,
   backupEvery: 'week',
   backupSnoozeUntil: 0,
+  animations: true,
 };
 
 export function useSettings(): Settings {

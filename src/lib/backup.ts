@@ -1,90 +1,227 @@
 import Dexie, { type EntityTable } from 'dexie';
-import { db } from './db';
+import { useMemo } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db, type Exercise, type Setting, type Workout, type WorkoutSet } from './db';
 import { setSetting } from './settings';
 
 const VERSION = 1;
 /** Fixed name so saving to the same Files folder replaces the previous backup. */
 export const BACKUP_FILENAME = 'TedsGym-backup.json';
 
-interface BackupData {
+export interface BackupData {
   app: 'teds-gym';
   version: number;
   exportedAt: string;
-  exercises: unknown[];
-  workouts: unknown[];
-  sets: unknown[];
-  settings: unknown[];
+  exercises: Exercise[];
+  workouts: Workout[];
+  sets: WorkoutSet[];
+  settings: Setting[];
+}
+
+export interface RestoreResult {
+  exercises: number;
+  workouts: number;
+  sets: number;
+  /** Unfinished workouts left out of a merge because one is already in progress here. */
+  skipped: number;
 }
 
 // Settings that belong to this device and shouldn't travel in backups.
 const LOCAL_ONLY = new Set(['youtubeApiKey', 'lastBackupAt', 'backupSnoozeUntil']);
 
 export async function backupData(): Promise<BackupData> {
-  return {
-    app: 'teds-gym',
+  return db.transaction('r', [db.exercises, db.workouts, db.sets, db.settings], async () => ({
+    app: 'teds-gym' as const,
     version: VERSION,
     exportedAt: new Date().toISOString(),
     exercises: await db.exercises.toArray(),
     workouts: await db.workouts.toArray(),
     sets: await db.sets.toArray(),
     settings: (await db.settings.toArray()).filter((s) => !LOCAL_ONLY.has(s.key)),
-  };
+  }));
+}
+
+export function backupFile(data: BackupData): File {
+  return new File([JSON.stringify(data)], BACKUP_FILENAME, { type: 'application/json' });
 }
 
 export async function exportBackup(): Promise<Blob> {
-  return new Blob([JSON.stringify(await backupData())], { type: 'application/json' });
+  return backupFile(await backupData());
 }
 
-async function restoreData(data: any) {
+/**
+ * Parse and sanity-check a backup. Malformed rows are dropped instead of failing the whole restore,
+ * and the denormalised `performedAt` is re-derived so restored sets always show up in history.
+ */
+export function parseBackup(input: unknown): BackupData {
+  let data: any = input;
+  if (typeof input === 'string') {
+    try {
+      data = JSON.parse(input.replace(/^\uFEFF/, '').trim());
+    } catch {
+      throw new Error("This doesn't look like a Ted's Gym backup file (it isn't valid JSON).");
+    }
+  }
   if (data?.app !== 'teds-gym' || !Array.isArray(data.exercises)) {
     throw new Error("This doesn't look like a Ted's Gym backup file.");
   }
-  await db.transaction('rw', [db.exercises, db.workouts, db.sets, db.settings], async () => {
-    await Promise.all([db.exercises.clear(), db.workouts.clear(), db.sets.clear()]);
-    await db.exercises.bulkAdd(data.exercises);
-    await db.workouts.bulkAdd(data.workouts ?? []);
-    await db.sets.bulkAdd(data.sets ?? []);
-    if (Array.isArray(data.settings)) await db.settings.bulkPut(data.settings.filter((s: any) => !LOCAL_ONLY.has(s.key)));
-  });
-  return { exercises: data.exercises.length as number, workouts: (data.workouts?.length ?? 0) as number, sets: (data.sets?.length ?? 0) as number };
+  const str = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
+  const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+  const arr = (v: unknown): any[] => (Array.isArray(v) ? v : []);
+
+  const exercises: Exercise[] = data.exercises
+    .filter((e: any) => str(e?.id) && str(e?.name))
+    .map((e: any) => ({ ...e, muscle: e.muscle ?? 'Other', videos: arr(e.videos), createdAt: num(e.createdAt) ? e.createdAt : 0 }));
+  const workouts: Workout[] = arr(data.workouts)
+    .filter((w: any) => str(w?.id) && num(w?.startedAt))
+    .map((w: any) => ({ ...w, endedAt: num(w.endedAt) ? w.endedAt : undefined, exerciseIds: arr(w.exerciseIds).filter(str) }));
+  const startOf = new Map(workouts.map((w) => [w.id, w.startedAt]));
+  const sets: WorkoutSet[] = arr(data.sets)
+    .filter((x: any) => str(x?.id) && str(x?.exerciseId) && startOf.has(x?.workoutId))
+    .map((x: any) => ({
+      ...x,
+      order: num(x.order) ? x.order : 0,
+      weight: num(x.weight) ? x.weight : null,
+      reps: num(x.reps) ? x.reps : null,
+      done: !!x.done,
+      performedAt: startOf.get(x.workoutId)!,
+    }));
+  const settings: Setting[] = arr(data.settings).filter((x: any) => str(x?.key) && !LOCAL_ONLY.has(x.key));
+  return { app: 'teds-gym', version: num(data.version) ? data.version : 1, exportedAt: str(data.exportedAt) ? data.exportedAt : '', exercises, workouts, sets, settings };
 }
 
-export async function importBackup(file: File): Promise<{ exercises: number; workouts: number; sets: number }> {
-  let data: unknown;
-  try {
-    data = JSON.parse(await file.text());
-  } catch {
-    throw new Error("This doesn't look like a Ted's Gym backup file.");
-  }
+const norm = (name: string) => name.trim().toLowerCase();
+
+/**
+ * - `replace`: wipe exercises/workouts/sets and restore the backup exactly.
+ * - `merge`: keep everything here and add the backup's history. Exercises are matched by id, then by
+ *   name, so restoring onto a new phone (whose built-in exercises got new ids) doesn't create
+ *   duplicate exercises or history attached to the wrong ones.
+ */
+async function restoreData(input: unknown, mode: 'replace' | 'merge' = 'replace'): Promise<RestoreResult> {
+  const data = parseBackup(input);
+  let skipped = 0;
+  let setCount = data.sets.length;
+  await db.transaction('rw', [db.exercises, db.workouts, db.sets, db.settings], async () => {
+    if (mode === 'replace') {
+      await Promise.all([db.exercises.clear(), db.workouts.clear(), db.sets.clear()]);
+      await db.exercises.bulkPut(data.exercises);
+      await db.workouts.bulkPut(data.workouts);
+      await db.sets.bulkPut(data.sets);
+      if (data.settings.length) await db.settings.bulkPut(data.settings);
+      return;
+    }
+
+    const local = await db.exercises.toArray();
+    const byId = new Map(local.map((e) => [e.id, e]));
+    const byName = new Map(local.map((e) => [norm(e.name), e]));
+    const idMap = new Map<string, string>();
+    const exercises: Exercise[] = [];
+    for (const e of data.exercises) {
+      const match = byId.get(e.id) ?? byName.get(norm(e.name));
+      if (!match) {
+        idMap.set(e.id, e.id);
+        exercises.push(e);
+        byName.set(norm(e.name), e);
+        continue;
+      }
+      idMap.set(e.id, match.id);
+      const videos = [...match.videos];
+      for (const v of e.videos) if (!videos.some((x) => x.url === v.url)) videos.push(v);
+      exercises.push({ ...e, ...match, notes: match.notes || e.notes, equipment: match.equipment || e.equipment, videos });
+    }
+    await db.exercises.bulkPut(exercises);
+    const mapEx = (id: string) => idMap.get(id) ?? id;
+
+    const localActive = await db.workouts.filter((w) => w.endedAt == null).first();
+    const skip = new Set<string>();
+    const workouts: Workout[] = [];
+    for (const w of data.workouts) {
+      if (w.endedAt == null && localActive && localActive.id !== w.id) {
+        skip.add(w.id);
+        continue;
+      }
+      const exerciseNotes = w.exerciseNotes
+        ? Object.fromEntries(Object.entries(w.exerciseNotes).map(([k, v]) => [mapEx(k), v]))
+        : undefined;
+      workouts.push({ ...w, exerciseIds: [...new Set(w.exerciseIds.map(mapEx))], exerciseNotes });
+    }
+    skipped = skip.size;
+    await db.workouts.bulkPut(workouts);
+    const sets = data.sets.filter((x) => !skip.has(x.workoutId)).map((x) => ({ ...x, exerciseId: mapEx(x.exerciseId) }));
+    await db.sets.bulkPut(sets);
+    setCount = sets.length;
+  });
+  return { exercises: data.exercises.length, workouts: data.workouts.length - skipped, sets: setCount, skipped };
+}
+
+/** Restore from a file, pasted text or an already-parsed backup. Snapshots first so it can be undone. */
+export async function importBackup(
+  input: File | string | BackupData,
+  mode: 'replace' | 'merge' = 'replace',
+): Promise<RestoreResult> {
+  const data = parseBackup(input instanceof Blob ? await input.text() : input);
   await takeSnapshot('Before import'); // so an import can be undone
-  const r = await restoreData(data);
+  const r = await restoreData(data, mode);
   await takeSnapshot('Restored from file');
   return r;
+}
+
+export function markBackedUp() {
+  return setSetting('lastBackupAt', Date.now());
+}
+
+/** Keeps a ready-to-share backup file. See saveBackupFile for why it has to exist before the tap. */
+export function useBackupFile(): File | undefined {
+  const data = useLiveQuery(backupData, []);
+  return useMemo(() => (data ? backupFile(data) : undefined), [data]);
 }
 
 /**
  * Save a backup file outside the app. On iPhone this opens the share sheet:
  * "Save to Files" → pick the same folder each time and it replaces the old backup.
+ *
+ * Call this straight from the tap with a file prepared earlier (useBackupFile). iOS only allows the
+ * share sheet during the tap itself, so reading the database first made it fail. The old fallback
+ * download doesn't work in a home-screen app, but the backup was still marked as saved.
+ * Only a confirmed share or download now counts as a backup.
  */
-export async function saveBackupFile(): Promise<'saved' | 'cancelled'> {
-  const file = new File([await exportBackup()], BACKUP_FILENAME, { type: 'application/json' });
+export function saveBackupFile(file: File): Promise<'saved' | 'cancelled' | 'failed'> {
   if (navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file], title: "Ted's Gym backup" });
-      await setSetting('lastBackupAt', Date.now());
-      return 'saved';
-    } catch (e) {
-      if ((e as Error).name === 'AbortError') return 'cancelled';
-      // Fall through to a download if sharing failed for another reason.
-    }
+    return navigator
+      .share({ files: [file], title: "Ted's Gym backup" })
+      .then(async () => {
+        await markBackedUp();
+        return 'saved' as const;
+      })
+      .catch((e: Error) => {
+        if (e.name === 'AbortError') return 'cancelled' as const;
+        return onIOS() ? ('failed' as const) : download(file);
+      });
   }
+  return onIOS() ? Promise.resolve('failed') : download(file);
+}
+
+// Checked lazily (not imported from device.ts) so this module also loads outside a browser, e.g. in tests.
+const onIOS = () =>
+  /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+async function download(file: File): Promise<'saved'> {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(file);
-  a.download = BACKUP_FILENAME;
+  a.download = file.name;
+  document.body.appendChild(a);
   a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  await setSetting('lastBackupAt', Date.now());
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  await markBackedUp();
   return 'saved';
+}
+
+/** Last-resort backup: copy the JSON so it can be pasted into Notes or a message. */
+export async function copyBackupText(file: File): Promise<void> {
+  await navigator.clipboard.writeText(await file.text());
+  await markBackedUp();
 }
 
 // ---------------- Automatic in-app snapshots ----------------
@@ -128,7 +265,7 @@ export async function restoreSnapshot(id: number) {
   const snap = await snapDb.snapshots.get(id);
   if (!snap) throw new Error('Snapshot not found.');
   await takeSnapshot('Before restore');
-  return restoreData(JSON.parse(snap.json));
+  return restoreData(snap.json);
 }
 
 /** Ask the browser to keep our data even under storage pressure. Returns whether it's protected. */

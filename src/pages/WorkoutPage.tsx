@@ -38,6 +38,7 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
   const { unit } = useSettings();
   const sets = useLiveQuery(() => db.sets.where('workoutId').equals(workout.id).toArray(), [workout.id]) ?? [];
   const done = sets.filter((s) => s.done);
+  const allDone = sets.length > 0 && done.length === sets.length;
 
   async function finish() {
     if (!done.length) {
@@ -46,11 +47,11 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
     }
     if (!confirm('Finish workout? Unchecked sets will be removed.')) return;
     await finishWorkout(workout.id);
-    navigate(`/history/${workout.id}`);
+    navigate(`/history/${workout.id}?celebrate=1`);
   }
 
   return (
-    <div className="page">
+    <div className="page page-enter">
       <header className="workout-head">
         <div>
           <input
@@ -63,13 +64,15 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
             <span className="timer">
               <Icon name="clock" size={16} /> {formatDuration(now - workout.startedAt)}
             </span>
-            <span>{done.length} sets</span>
-            <span>
+            <span key={`s${done.length}`} className="bump">
+              {done.length} sets
+            </span>
+            <span key={`v${Math.round(volume(sets))}`} className="bump">
               {Math.round(volume(sets)).toLocaleString()} {unit}
             </span>
           </div>
         </div>
-        <button className="btn btn-accent" onClick={finish}>
+        <button className={`btn btn-accent ${allDone ? 'finish-ready' : ''}`} onClick={finish}>
           Finish
         </button>
       </header>
@@ -102,7 +105,7 @@ function StartScreen() {
   return (
     <div className="page">
       <h1>Ted's Gym</h1>
-      <button className="btn btn-accent btn-block btn-big" onClick={() => startWorkout()}>
+      <button className="btn btn-accent btn-block btn-big start-btn" onClick={() => startWorkout()}>
         <Icon name="plus" /> Start empty workout
       </button>
 

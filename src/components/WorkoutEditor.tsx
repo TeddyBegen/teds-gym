@@ -22,6 +22,7 @@ import { Sheet } from './Sheet';
 import { VideoPanel } from './VideoPanel';
 import { RestTimer } from './RestTimer';
 import { unlockAudio } from '../lib/device';
+import { confettiFrom, haptic } from '../lib/fx';
 import { WorkoutRecs } from './WorkoutRecs';
 import { useAllData } from '../lib/useData';
 
@@ -29,7 +30,7 @@ type Unit = 'kg' | 'lb';
 
 export function WorkoutEditor({ workout, active }: { workout: Workout; active: boolean }) {
   const [picking, setPicking] = useState(false);
-  const [rest, setRest] = useState<{ endsAt: number; total: number } | null>(null);
+  const [rest, setRest] = useState<{ id: number; endsAt: number; total: number } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const settings = useSettings();
   const exercises = useLiveQuery(() => db.exercises.bulkGet(workout.exerciseIds), [workout.exerciseIds.join()]);
@@ -38,7 +39,7 @@ export function WorkoutEditor({ workout, active }: { workout: Workout; active: b
 
   const onSetDone = useCallback(() => {
     if (!active || !settings.restSeconds) return;
-    setRest({ endsAt: Date.now() + settings.restSeconds * 1000, total: settings.restSeconds });
+    setRest({ id: Date.now(), endsAt: Date.now() + settings.restSeconds * 1000, total: settings.restSeconds });
   }, [active, settings.restSeconds]);
 
   useEffect(() => {
@@ -84,13 +85,14 @@ export function WorkoutEditor({ workout, active }: { workout: Workout; active: b
       />
 
       {toast && (
-        <div className="toast" role="status" onClick={() => setToast(null)}>
+        <div key={toast} className="toast pr" role="status" onClick={() => setToast(null)}>
           {toast}
         </div>
       )}
 
       {rest && (
         <RestTimer
+          key={rest.id}
           endsAt={rest.endsAt}
           total={rest.total}
           onChange={(endsAt) => setRest({ ...rest, endsAt })}
@@ -157,6 +159,8 @@ function ExerciseBlock({
       announced.current.add(id);
       const s = sets.find((x) => x.id === id);
       if (s && onPR) {
+        haptic([30, 50, 30, 50, 60]);
+        confettiFrom(document.querySelector(`[data-set="${id}"] .check`), 0.9);
         onPR(`🏆 New PR! ${exercise.name}: ${fmtNum(s.weight)} ${unit} × ${fmtNum(s.reps)} (${kinds.map((k, i) => (i ? PR_LABEL[k].charAt(0).toLowerCase() + PR_LABEL[k].slice(1) : PR_LABEL[k])).join(', ')})`);
       }
     }
@@ -169,11 +173,30 @@ function ExerciseBlock({
   const nextSet = sets.find((s) => !s.done && !s.warmup) ?? sets.find((s) => !s.done);
   const plates = exercise.equipment === 'Barbell' && nextSet?.weight ? platesPerSide(nextSet.weight, bar, unit) : null;
 
+  // Celebrate the moment every set of this exercise gets ticked (not when opening an already-finished one).
+  const complete = workout.endedAt == null && sets.length > 0 && sets.every((s) => s.done);
+  const [justCompleted, setJustCompleted] = useState(false);
+  const wasComplete = useRef(complete);
+  useEffect(() => {
+    const became = complete && !wasComplete.current;
+    wasComplete.current = complete;
+    if (!became) return;
+    setJustCompleted(true);
+    haptic([20, 40, 20]);
+    const t = setTimeout(() => setJustCompleted(false), 1200);
+    return () => clearTimeout(t);
+  }, [complete]);
+
   return (
-    <section className="card ex-block">
+    <section className={`card ex-block ${complete ? 'complete' : ''} ${justCompleted ? 'just-completed' : ''}`}>
       <header className="ex-head">
         <div className="ex-title">
           <Link to={`/exercises/${exercise.id}`}>{exercise.name}</Link>
+          {complete && (
+            <span className="ex-done-badge" aria-label="All sets done">
+              <Icon name="check" size={12} />
+            </span>
+          )}
           {prev ? (
             <div className="last-line">
               Last {relativeDays(prev.workout.startedAt)}:{' '}
@@ -340,12 +363,25 @@ function SetRow({
   onDone: () => void;
 }) {
   const [menu, setMenu] = useState(false);
+  // 'pop' when ticked, 'pr' when the tick turned out to be a record. Cleared by timer so it also
+  // resets when animations are off (no animationend event then).
+  const [pop, setPop] = useState<'' | 'pop' | 'pr'>('');
+  const hadPR = useRef(!!pr);
+  useEffect(() => {
+    if (pr && !hadPR.current) setPop('pr');
+    hadPR.current = !!pr;
+  }, [pr]);
+  useEffect(() => {
+    if (!pop) return;
+    const t = setTimeout(() => setPop(''), pop === 'pr' ? 1500 : 700);
+    return () => clearTimeout(t);
+  }, [pop]);
   const update = (patch: Partial<WorkoutSet>) => db.sets.update(set.id, patch);
   const plates = menu && set.weight ? platesPerSide(set.weight, bar, unit) : null;
 
   return (
     <>
-      <div className={`set-row ${set.done ? 'done' : ''} ${set.warmup ? 'warmup' : ''}`}>
+      <div data-set={set.id} className={`set-row ${set.done ? 'done' : ''} ${set.warmup ? 'warmup' : ''} ${pop}`}>
         <button className="set-num" onClick={() => setMenu(!menu)} aria-label="Set options: warm-up, effort, note, plates">
           {label}
           {pr && <span className="pr-badge" title={pr.map((k) => PR_LABEL[k]).join(', ')}>🏆</span>}
@@ -384,7 +420,11 @@ function SetRow({
             if (done && set.weight == null && prev) patch.weight = prev.weight;
             if (done && set.reps == null && prev) patch.reps = prev.reps;
             update(patch);
-            if (done) onDone();
+            setPop(done ? 'pop' : '');
+            if (done) {
+              haptic();
+              onDone();
+            }
           }}
         >
           <Icon name="check" size={18} />
