@@ -157,7 +157,7 @@ function ExerciseBlock({
       announced.current.add(id);
       const s = sets.find((x) => x.id === id);
       if (s && onPR) {
-        onPR(`🏆 New PR! ${exercise.name}: ${fmtNum(s.weight)} ${unit} × ${fmtNum(s.reps)} (${kinds.map((k) => PR_LABEL[k].toLowerCase()).join(', ')})`);
+        onPR(`🏆 New PR! ${exercise.name}: ${fmtNum(s.weight)} ${unit} × ${fmtNum(s.reps)} (${kinds.map((k, i) => (i ? PR_LABEL[k].charAt(0).toLowerCase() + PR_LABEL[k].slice(1) : PR_LABEL[k])).join(', ')})`);
       }
     }
   });
@@ -177,8 +177,7 @@ function ExerciseBlock({
           {prev ? (
             <div className="last-line">
               Last {relativeDays(prev.workout.startedAt)}:{' '}
-              <strong>{prev.sets.map((s) => `${fmtNum(s.weight)}×${fmtNum(s.reps)}`).join(', ')}</strong>
-              <span className="muted"> {unit}</span>
+              <strong>{lastSummary(prev.sets, unit)}</strong>
             </div>
           ) : (
             <div className="last-line muted">First time — no history yet</div>
@@ -439,4 +438,11 @@ function SetRow({
       )}
     </>
   );
+}
+
+/** "3 × 10 @ 34 kg" when every set matched, else "34×10, 32×8 kg" (unit kept on the same line). */
+function lastSummary(sets: { weight: number | null; reps: number | null }[], unit: string) {
+  if (sets.length > 1 && sets.every((s) => s.weight === sets[0].weight && s.reps === sets[0].reps))
+    return `${sets.length} × ${fmtNum(sets[0].reps)} @ ${fmtNum(sets[0].weight)} ${unit}`;
+  return sets.map((s) => `${fmtNum(s.weight)}×${fmtNum(s.reps)}`).join(', ') + ` ${unit}`;
 }

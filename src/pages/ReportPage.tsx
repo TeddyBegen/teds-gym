@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { startOfWeek } from '../lib/analytics';
 import { latestReport, weeklyReport } from '../lib/report';
-import { fmtNum, formatDurationShort } from '../lib/format';
+import { fmtNum } from '../lib/format';
 import { PR_LABEL } from '../lib/progression';
 import { setSetting, useSettings } from '../lib/settings';
 import { useAllData } from '../lib/useData';
@@ -59,7 +59,7 @@ export default function ReportPage() {
           <div className="kpis three">
             <Kpi label="workouts" value={report.workouts} usual={report.usual?.workouts} />
             <Kpi label="sets" value={Math.round(report.sets)} usual={report.usual?.sets} />
-            <Kpi label="time" value={formatDurationShort(report.minutes * 60000)} usual={report.usual ? formatDurationShort(report.usual.minutes * 60000) : undefined} raw />
+            <Kpi label="time" value={compactTime(report.minutes)} usual={report.usual ? compactTime(report.usual.minutes) : undefined} raw />
           </div>
           {!report.usual && <p className="muted small">First week logged. From next week the report compares against your usual week.</p>}
 
@@ -160,4 +160,9 @@ function Kpi({ label, value, usual, raw }: { label: string; value: number | stri
       </div>
     </div>
   );
+}
+
+function compactTime(minutes: number) {
+  const m = Math.round(minutes);
+  return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
 }

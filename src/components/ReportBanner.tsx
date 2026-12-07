@@ -15,14 +15,14 @@ export function ReportBanner() {
   return (
     <Link to={`/report?w=${r.weekStart}`} className="card report-banner">
       <span className="report-emoji">📊</span>
-      <span>
+      <span className="report-banner-text">
         <strong>Your weekly report is ready</strong>
         <span className="muted small">
-          {' '}
           {good ? `${good} improvement${good > 1 ? 's' : ''}` : 'Last week summary'}
           {r.lacking.length ? ` · ${r.lacking.map((m) => m.muscle).join(', ')} fell short` : ' · every muscle hit ✓'}
         </span>
       </span>
+      <span className="report-chev" aria-hidden>›</span>
     </Link>
   );
 }
