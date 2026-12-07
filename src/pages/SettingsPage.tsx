@@ -14,7 +14,7 @@ import {
 } from '../lib/backup';
 import { Sheet } from '../components/Sheet';
 import { formatDate, relativeDays } from '../lib/format';
-import { setSetting, useSettings } from '../lib/settings';
+import { setSetting, THEMES, useSettings } from '../lib/settings';
 import { isIOS, isStandalone } from '../lib/device';
 import { searchYouTubeShorts } from '../lib/video';
 import { DEFAULT_BAR } from '../lib/progression';
@@ -120,6 +120,23 @@ export default function SettingsPage() {
       )}
 
       <section className="card form">
+        <div className="field">
+          Theme
+          <div className="theme-swatches" role="radiogroup" aria-label="Theme">
+            {THEMES.map((t) => (
+              <button
+                key={t.key}
+                role="radio"
+                aria-checked={s.theme === t.key}
+                className={`theme-swatch ${s.theme === t.key ? 'on' : ''}`}
+                onClick={() => setSetting('theme', t.key)}
+              >
+                <span className={`sw ${t.key}`} />
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </div>
         <label>
           Weight unit
           <div className="seg">

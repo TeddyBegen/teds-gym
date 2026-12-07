@@ -15,6 +15,35 @@ export interface Settings {
   backupSnoozeUntil: number;
   /** Confetti, transitions and other motion. The OS Reduce Motion setting also turns them off. */
   animations: boolean;
+  theme: ThemeName;
+}
+
+export type ThemeName = 'classic' | 'sunset';
+export const THEMES: { key: ThemeName; label: string; color: string }[] = [
+  { key: 'classic', label: 'Classic', color: '#0f1115' },
+  { key: 'sunset', label: 'Sunset', color: '#170d2b' },
+];
+
+/** Applies a theme to the page. Also remembered locally so the next launch starts in it without a flash. */
+export function applyTheme(theme: ThemeName) {
+  document.documentElement.dataset.theme = theme;
+  const color = THEMES.find((t) => t.key === theme)?.color ?? THEMES[0].color;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
+  try {
+    localStorage.setItem('theme', theme);
+  } catch {
+    /* private mode etc. */
+  }
+}
+
+export function savedTheme(): ThemeName {
+  try {
+    const t = localStorage.getItem('theme');
+    if (THEMES.some((x) => x.key === t)) return t as ThemeName;
+  } catch {
+    /* ignore */
+  }
+  return 'classic';
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -27,6 +56,7 @@ export const DEFAULT_SETTINGS: Settings = {
   backupEvery: 'week',
   backupSnoozeUntil: 0,
   animations: true,
+  theme: 'classic',
 };
 
 export function useSettings(): Settings {

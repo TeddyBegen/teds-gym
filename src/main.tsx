@@ -5,6 +5,9 @@ import { registerSW } from 'virtual:pwa-register';
 import App from './App';
 import './styles.css';
 import { autoSnapshot, ensurePersistent } from './lib/backup';
+import { applyTheme, savedTheme } from './lib/settings';
+
+applyTheme(savedTheme());
 
 registerSW({ immediate: true });
 

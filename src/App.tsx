@@ -12,15 +12,20 @@ import DiscoverPage from './pages/DiscoverPage';
 import StatsPage from './pages/StatsPage';
 import ReportPage from './pages/ReportPage';
 import { Icon } from './components/Icon';
-import { useSettings } from './lib/settings';
+import { applyTheme, useSettings } from './lib/settings';
 
 export default function App() {
   const active = useLiveQuery(() => db.workouts.filter((w) => w.endedAt == null).count(), []);
   const location = useLocation();
-  const { animations } = useSettings();
+  const { animations, theme } = useSettings();
+  const settingsLoaded = useLiveQuery(() => db.settings.count(), []) !== undefined;
   useEffect(() => {
     document.documentElement.dataset.motion = animations ? 'on' : 'off';
   }, [animations]);
+  // Wait for settings to load so the saved theme isn't briefly replaced by the default.
+  useEffect(() => {
+    if (settingsLoaded) applyTheme(theme);
+  }, [theme, settingsLoaded]);
   return (
     <div className="app">
       <main className="main">
