@@ -14,7 +14,7 @@ import {
 } from '../lib/backup';
 import { Sheet } from '../components/Sheet';
 import { formatDate, relativeDays } from '../lib/format';
-import { setSetting, THEMES, useSettings } from '../lib/settings';
+import { setSetting, THEMES, useSettings, type ThemeName } from '../lib/settings';
 import { isIOS, isStandalone } from '../lib/device';
 import { searchYouTubeShorts } from '../lib/video';
 import { DEFAULT_BAR } from '../lib/progression';
@@ -120,23 +120,19 @@ export default function SettingsPage() {
       )}
 
       <section className="card form">
-        <div className="field">
+        <label>
           Theme
-          <div className="theme-swatches" role="radiogroup" aria-label="Theme">
-            {THEMES.map((t) => (
-              <button
-                key={t.key}
-                role="radio"
-                aria-checked={s.theme === t.key}
-                className={`theme-swatch ${s.theme === t.key ? 'on' : ''}`}
-                onClick={() => setSetting('theme', t.key)}
-              >
-                <span className={`sw ${t.key}`} />
-                {t.label}
-              </button>
-            ))}
+          <div className="theme-pick">
+            <select value={s.theme} onChange={(e) => setSetting('theme', e.target.value as ThemeName)}>
+              {THEMES.map((t) => (
+                <option key={t.key} value={t.key}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+            <span className={`theme-preview sw-${s.theme}`} aria-hidden />
           </div>
-        </div>
+        </label>
         <label>
           Weight unit
           <div className="seg">

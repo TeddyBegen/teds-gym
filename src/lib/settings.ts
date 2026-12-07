@@ -18,16 +18,25 @@ export interface Settings {
   theme: ThemeName;
 }
 
-export type ThemeName = 'classic' | 'sunset';
+export type ThemeName = 'classic' | 'dawn' | 'sunrise' | 'midday' | 'sunset' | 'dusk';
+/** `color` is the top of the sky, used for the phone's status bar. */
 export const THEMES: { key: ThemeName; label: string; color: string }[] = [
-  { key: 'classic', label: 'Classic', color: '#0f1115' },
+  { key: 'classic', label: 'Classic (dark)', color: '#0f1115' },
+  { key: 'dawn', label: 'Dawn', color: '#0b1026' },
+  { key: 'sunrise', label: 'Sunrise', color: '#ffd6a5' },
+  { key: 'midday', label: 'Midday', color: '#5fb4ff' },
   { key: 'sunset', label: 'Sunset', color: '#170d2b' },
+  { key: 'dusk', label: 'Dusk', color: '#05070f' },
 ];
 
 /** Applies a theme to the page. Also remembered locally so the next launch starts in it without a flash. */
 export function applyTheme(theme: ThemeName) {
-  document.documentElement.dataset.theme = theme;
-  const color = THEMES.find((t) => t.key === theme)?.color ?? THEMES[0].color;
+  const t = THEMES.find((x) => x.key === theme) ?? THEMES[0];
+  const root = document.documentElement;
+  root.dataset.theme = t.key;
+  if (t.key === 'classic') delete root.dataset.sky;
+  else root.dataset.sky = '';
+  const color = t.color;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
   try {
     localStorage.setItem('theme', theme);
