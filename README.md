@@ -40,6 +40,8 @@ Runs as an installable web app (PWA) on your phone. Works offline. All data stay
 
 > Always use it from the home-screen icon: Safari can clear data for websites you haven't opened in a while, but home-screen apps are exempt. Data is stored on the phone (IndexedDB). Removing the home-screen app deletes its data, including in-app snapshots, so keep a Files backup: **Settings → Backup & storage → Save backup → Save to Files**, choosing the same folder each time to replace the previous file. The app reminds you weekly (or after every workout, or never).
 
+> **One-tap iCloud backups:** create a Shortcut named *Save Ted's Gym backup*. Turn on *Show in Share Sheet* with Files as the input. Add one *Save File* action with *Ask Where to Save* off, the folder set to `iCloud Drive/Ted's Gym`, and *Overwrite If File Exists* on. Then tap **Save backup** and pick that Shortcut. Step-by-step instructions are in **Settings → Backup & storage**.
+
 Also works on Android (Chrome → ⋮ → Install app) and desktop browsers.
 
 ## Develop

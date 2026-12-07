@@ -158,6 +158,29 @@ export default function SettingsPage() {
             Restore from file
           </button>
         </div>
+        <details className="howto">
+          <summary>One-tap backups to iCloud Drive (iPhone Shortcut)</summary>
+          <p className="muted small">Set this up once. After that, back up with one tap and no folder picking.</p>
+          <ol className="small">
+            <li>
+              Open the <b>Shortcuts</b> app → <b>+</b> and name it <b>Save Ted's Gym backup</b>.
+            </li>
+            <li>
+              Tap <b>ⓘ</b> (or the name at the top) → turn on <b>Show in Share Sheet</b>. Set the share sheet input to <b>Files</b>.
+            </li>
+            <li>
+              Add the action <b>Save File</b>. Tap its <b>›</b> to expand it and turn <b>Ask Where to Save</b> off. Tap the folder
+              and pick <b>iCloud Drive</b>, then make a new folder called <b>Ted's Gym</b>. Turn <b>Overwrite If File Exists</b> on.
+            </li>
+            <li>Tap <b>Done</b>.</li>
+          </ol>
+          <p className="muted small">
+            To back up, tap <b>Save backup</b> and pick <b>Save Ted's Gym backup</b> from the share sheet. To put it at the top
+            of the share sheet, scroll to the end of the app row, tap <b>More → Edit</b> and add it to Favorites.
+            Each backup replaces <code>{BACKUP_FILENAME}</code> in iCloud Drive/Ted's Gym. To restore, tap <b>Restore from
+            file</b> and open that file.
+          </p>
+        </details>
         <label>
           Remind me to back up
           <div className="seg">
