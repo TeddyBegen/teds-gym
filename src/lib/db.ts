@@ -16,6 +16,7 @@ export interface Exercise {
   equipment?: string;
   notes?: string;
   videos: VideoRef[];
+  favorite?: boolean;
   createdAt: number;
 }
 

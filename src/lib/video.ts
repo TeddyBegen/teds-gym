@@ -71,15 +71,32 @@ export interface YouTubeResult {
   thumbnail: string;
 }
 
-/** Search YouTube for short (<4 min) videos. Needs a YouTube Data API v3 key. */
-export async function searchYouTubeShorts(query: string, apiKey: string): Promise<YouTubeResult[]> {
+export type SearchMode = 'shorts' | 'explained';
+
+// Cache results for the session: every search costs 100 of the 10,000 daily quota units.
+const cache = new Map<string, YouTubeResult[]>();
+
+/**
+ * Search YouTube. Needs a YouTube Data API v3 key.
+ * - shorts: quick form demos (< 4 min)
+ * - explained: longer "how to" tutorials that explain technique
+ */
+export async function searchYouTubeShorts(
+  query: string,
+  apiKey: string,
+  mode: SearchMode = 'shorts',
+): Promise<YouTubeResult[]> {
+  const cacheKey = `${mode}:${query.trim().toLowerCase()}`;
+  const hit = cache.get(cacheKey);
+  if (hit) return hit;
   const params = new URLSearchParams({
     part: 'snippet',
     type: 'video',
-    videoDuration: 'short',
+    videoDuration: mode === 'shorts' ? 'short' : 'medium',
     videoEmbeddable: 'true',
+    relevanceLanguage: 'en',
     maxResults: '12',
-    q: `${query} form #shorts`,
+    q: mode === 'shorts' ? `${query} form #shorts` : `how to ${query} proper form technique`,
     key: apiKey,
   });
   const res = await fetch(`https://www.googleapis.com/youtube/v3/search?${params}`);
@@ -93,12 +110,22 @@ export async function searchYouTubeShorts(query: string, apiKey: string): Promis
     throw new Error(body?.error?.message ?? `YouTube search failed (${res.status})`);
   }
   const data = await res.json();
-  return (data.items ?? []).map((it: any) => ({
+  const results: YouTubeResult[] = (data.items ?? []).map((it: any) => ({
     id: it.id.videoId,
     title: decodeEntities(it.snippet.title),
     channel: it.snippet.channelTitle,
     thumbnail: it.snippet.thumbnails?.high?.url ?? it.snippet.thumbnails?.default?.url,
   }));
+  cache.set(cacheKey, results);
+  return results;
+}
+
+export function youtubeRef(r: YouTubeResult, mode: SearchMode = 'shorts'): VideoRef {
+  return {
+    url: mode === 'shorts' ? `https://www.youtube.com/shorts/${r.id}` : `https://www.youtube.com/watch?v=${r.id}`,
+    platform: 'youtube',
+    title: r.title,
+  };
 }
 
 function decodeEntities(s: string): string {

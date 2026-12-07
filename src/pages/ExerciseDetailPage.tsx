@@ -9,6 +9,7 @@ import { Icon } from '../components/Icon';
 import { VideoPanel } from '../components/VideoPanel';
 import { ExerciseForm } from '../components/ExerciseForm';
 import { ProgressChart, type Point } from '../components/ProgressChart';
+import { toggleFavorite } from '../lib/exercises';
 
 type Metric = 'weight' | 'e1rm' | 'volume';
 
@@ -67,9 +68,18 @@ export default function ExerciseDetailPage() {
             {exercise.equipment ? ` · ${exercise.equipment}` : ''}
           </div>
         </div>
-        <button className="icon-btn" onClick={() => setEditing(true)} aria-label="Edit">
-          <Icon name="edit" />
-        </button>
+        <div className="head-actions">
+          <button
+            className={`icon-btn ${exercise.favorite ? 'accent' : ''}`}
+            onClick={() => toggleFavorite(exercise)}
+            aria-label={exercise.favorite ? 'Remove from favorites' : 'Add to favorites'}
+          >
+            <Icon name="star" filled={exercise.favorite} />
+          </button>
+          <button className="icon-btn" onClick={() => setEditing(true)} aria-label="Edit">
+            <Icon name="edit" />
+          </button>
+        </div>
       </div>
       {exercise.notes && <p className="notes-view">{exercise.notes}</p>}
 

@@ -15,6 +15,8 @@ Runs as an installable web app (PWA) on your phone. Works offline. All data stay
 - **Example videos** – attach YouTube Shorts or Instagram Reels to any exercise and watch them inline, right from the workout screen (▶ button).
   - Optional in-app **YouTube Shorts search** with a free YouTube Data API key (Settings).
   - Or tap *YouTube* / *Instagram* to search there, then paste the link back.
+- **Discover** – search 130+ exercises (or anything you type), watch quick demo Shorts or longer *explained* tutorials, then add the exercise to your list or ★ favorites with one tap — the chosen video is saved with it.
+- **Favorites** – starred exercises sit at the top of your list and the workout picker, with a ★ Favorites filter.
 - **Repeat a recent workout** – one tap to start a new session with the same exercises.
 - **History** – all workouts grouped by month, with duration and every set. Past workouts can be edited.
 - **Backup / restore** – export and import everything as JSON.

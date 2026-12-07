@@ -9,6 +9,8 @@ import { useSettings } from '../lib/settings';
 import { Icon } from '../components/Icon';
 import { ExerciseForm } from '../components/ExerciseForm';
 
+const FAV = '★ Favorites';
+
 export default function ExercisesPage() {
   const [q, setQ] = useState('');
   const [muscle, setMuscle] = useState<string | null>(null);
@@ -21,24 +23,30 @@ export default function ExercisesPage() {
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return (exercises ?? [])
-      .filter((e) => !muscle || e.muscle === muscle)
-      .filter((e) => !needle || e.name.toLowerCase().includes(needle));
+      .filter((e) => !muscle || (muscle === FAV ? e.favorite : e.muscle === muscle))
+      .filter((e) => !needle || e.name.toLowerCase().includes(needle))
+      .sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite) || a.name.localeCompare(b.name));
   }, [exercises, q, muscle]);
 
   return (
     <div className="page">
       <div className="page-head">
         <h1>Exercises</h1>
-        <button className="btn btn-accent btn-small" onClick={() => setCreating(true)}>
-          <Icon name="plus" size={16} /> New
-        </button>
+        <div className="btn-row tight">
+          <Link className="btn btn-small" to="/discover">
+            <Icon name="compass" size={16} /> Discover
+          </Link>
+          <button className="btn btn-accent btn-small" onClick={() => setCreating(true)}>
+            <Icon name="plus" size={16} /> New
+          </button>
+        </div>
       </div>
       <div className="search">
         <Icon name="search" size={18} />
         <input placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <div className="chips scroll-x">
-        {MUSCLE_GROUPS.map((m) => (
+        {[FAV, ...MUSCLE_GROUPS].map((m) => (
           <button key={m} className={`chip ${muscle === m ? 'on' : ''}`} onClick={() => setMuscle(muscle === m ? null : m)}>
             {m}
           </button>
@@ -52,6 +60,11 @@ export default function ExercisesPage() {
               <Link to={`/exercises/${e.id}`} className="row">
                 <div className="row-main">
                   <div className="row-title">
+                    {e.favorite && (
+                      <span className="star">
+                        <Icon name="star" size={14} filled />
+                      </span>
+                    )}
                     {e.name} {e.videos.length > 0 && <span className="badge"><Icon name="play" size={10} /></span>}
                   </div>
                   <div className="row-sub">
@@ -74,6 +87,20 @@ export default function ExercisesPage() {
           );
         })}
       </ul>
+      {(q.trim() || list.length === 0) && (
+        <Link className="row create-row" to={`/discover${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`}>
+          <Icon name="compass" />
+          <span>
+            {q.trim() ? (
+              <>
+                Find “<strong>{q.trim()}</strong>” and videos in Discover
+              </>
+            ) : (
+              'Find more exercises in Discover'
+            )}
+          </span>
+        </Link>
+      )}
       <ExerciseForm open={creating} onClose={() => setCreating(false)} onSaved={(id) => navigate(`/exercises/${id}`)} />
     </div>
   );

@@ -7,6 +7,9 @@ import { fmtNum, relativeDays } from '../lib/format';
 import { useSettings } from '../lib/settings';
 import { Sheet } from './Sheet';
 import { Icon } from './Icon';
+import { useNavigate } from 'react-router-dom';
+
+const FAV = '★ Favorites';
 
 export function ExercisePicker({
   open,
@@ -24,14 +27,20 @@ export function ExercisePicker({
   const exercises = useLiveQuery(() => db.exercises.orderBy('name').toArray(), []);
   const latest = useLiveQuery(() => latestTopSets(), []);
   const { unit } = useSettings();
+  const navigate = useNavigate();
 
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return (exercises ?? [])
       .filter((e) => !exclude.includes(e.id))
-      .filter((e) => !muscle || e.muscle === muscle)
+      .filter((e) => !muscle || (muscle === FAV ? e.favorite : e.muscle === muscle))
       .filter((e) => !needle || e.name.toLowerCase().includes(needle))
-      .sort((a, b) => (latest?.get(b.id)?.date ?? 0) - (latest?.get(a.id)?.date ?? 0) || a.name.localeCompare(b.name));
+      .sort(
+        (a, b) =>
+          Number(!!b.favorite) - Number(!!a.favorite) ||
+          (latest?.get(b.id)?.date ?? 0) - (latest?.get(a.id)?.date ?? 0) ||
+          a.name.localeCompare(b.name),
+      );
   }, [exercises, latest, q, muscle, exclude]);
 
   const exact = exercises?.some((e) => e.name.toLowerCase() === q.trim().toLowerCase());
@@ -55,7 +64,7 @@ export function ExercisePicker({
         <input placeholder="Search exercises" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <div className="chips scroll-x">
-        {MUSCLE_GROUPS.map((m) => (
+        {[FAV, ...MUSCLE_GROUPS].map((m) => (
           <button key={m} className={`chip ${muscle === m ? 'on' : ''}`} onClick={() => setMuscle(muscle === m ? null : m)}>
             {m}
           </button>
@@ -76,7 +85,14 @@ export function ExercisePicker({
             <li key={e.id}>
               <button className="row" onClick={() => pick(e.id)}>
                 <div className="row-main">
-                  <div className="row-title">{e.name}</div>
+                  <div className="row-title">
+                    {e.favorite && (
+                      <span className="star">
+                        <Icon name="star" size={14} filled />
+                      </span>
+                    )}
+                    {e.name}
+                  </div>
                   <div className="row-sub">
                     {e.muscle}
                     {e.equipment ? ` · ${e.equipment}` : ''}
@@ -95,6 +111,16 @@ export function ExercisePicker({
           );
         })}
       </ul>
+      <button
+        className="row create-row"
+        onClick={() => {
+          onClose();
+          navigate(`/discover${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`);
+        }}
+      >
+        <Icon name="compass" />
+        <span>Discover more exercises &amp; videos</span>
+      </button>
     </Sheet>
   );
 }
