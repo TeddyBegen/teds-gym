@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { db, uid, type Exercise } from '../lib/db';
 import { MUSCLE_GROUPS } from '../lib/seed';
 import { Sheet } from './Sheet';
+import { NumInput } from './NumInput';
+import { useSettings } from '../lib/settings';
+import { DEFAULT_REP_MAX, DEFAULT_REP_MIN, defaultIncrement } from '../lib/progression';
 
 const EQUIPMENT = ['Barbell', 'Dumbbell', 'Cable', 'Machine', 'Bodyweight', 'Kettlebell', 'Band', 'Other'];
 
@@ -20,6 +23,10 @@ export function ExerciseForm({
   const [muscle, setMuscle] = useState('Chest');
   const [equipment, setEquipment] = useState('');
   const [notes, setNotes] = useState('');
+  const [repMin, setRepMin] = useState<number | null>(null);
+  const [repMax, setRepMax] = useState<number | null>(null);
+  const [increment, setIncrement] = useState<number | null>(null);
+  const { unit } = useSettings();
 
   useEffect(() => {
     if (!open) return;
@@ -27,10 +34,21 @@ export function ExerciseForm({
     setMuscle(exercise?.muscle ?? 'Chest');
     setEquipment(exercise?.equipment ?? '');
     setNotes(exercise?.notes ?? '');
+    setRepMin(exercise?.repMin ?? null);
+    setRepMax(exercise?.repMax ?? null);
+    setIncrement(exercise?.increment ?? null);
   }, [open, exercise]);
 
   async function save() {
-    const data = { name: name.trim(), muscle, equipment: equipment || undefined, notes: notes.trim() || undefined };
+    const data = {
+      name: name.trim(),
+      muscle,
+      equipment: equipment || undefined,
+      notes: notes.trim() || undefined,
+      repMin: repMin || undefined,
+      repMax: repMax || undefined,
+      increment: increment || undefined,
+    };
     if (!data.name) return;
     let id = exercise?.id;
     if (id) await db.exercises.update(id, data);
@@ -70,6 +88,26 @@ export function ExerciseForm({
           Notes
           <textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Seat height, grip, cues…" />
         </label>
+        <fieldset className="prog">
+          <legend>Progression (for “next weight” suggestions)</legend>
+          <div className="prog-grid">
+            <label>
+              Min reps
+              <NumInput decimals={false} value={repMin} placeholder={String(DEFAULT_REP_MIN)} onCommit={setRepMin} />
+            </label>
+            <label>
+              Max reps
+              <NumInput decimals={false} value={repMax} placeholder={String(DEFAULT_REP_MAX)} onCommit={setRepMax} />
+            </label>
+            <label>
+              Step ({unit})
+              <NumInput value={increment} placeholder={String(defaultIncrement(equipment || undefined, unit))} onCommit={setIncrement} />
+            </label>
+          </div>
+          <p className="muted small">
+            When you reach max reps on every set, the app suggests adding the step and dropping back to min reps.
+          </p>
+        </fieldset>
         <button className="btn btn-accent btn-block" onClick={save} disabled={!name.trim()}>
           Save
         </button>

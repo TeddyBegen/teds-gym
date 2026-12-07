@@ -17,6 +17,10 @@ export interface Exercise {
   notes?: string;
   videos: VideoRef[];
   favorite?: boolean;
+  /** Progression settings: target rep range and weight step. */
+  repMin?: number;
+  repMax?: number;
+  increment?: number;
   createdAt: number;
 }
 
@@ -29,6 +33,8 @@ export interface Workout {
   /** order of exercises as they were added to the session */
   exerciseIds: string[];
   notes?: string;
+  /** Per-exercise notes for this session, keyed by exerciseId. */
+  exerciseNotes?: Record<string, string>;
 }
 
 export interface WorkoutSet {
@@ -41,6 +47,9 @@ export interface WorkoutSet {
   reps: number | null;
   done: boolean;
   warmup?: boolean;
+  /** Rate of perceived exertion, 6–10 */
+  rpe?: number;
+  note?: string;
   /** timestamp of the workout start, denormalised so history queries are a single index scan */
   performedAt: number;
 }

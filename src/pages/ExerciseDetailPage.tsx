@@ -160,6 +160,9 @@ export default function ExerciseDetailPage() {
                     <strong>{formatDate(h.workout.startedAt)}</strong>
                     <span className="muted small">{h.workout.name || defaultWorkoutName(h.workout.startedAt)}</span>
                   </div>
+                  {h.workout.exerciseNotes?.[exercise.id] && (
+                    <div className="last-note">📝 {h.workout.exerciseNotes[exercise.id]}</div>
+                  )}
                   <table className="hist-table">
                     <tbody>
                       {h.sets.map((s, i) => (
@@ -170,7 +173,9 @@ export default function ExerciseDetailPage() {
                           </td>
                           <td>× {fmtNum(s.reps)}</td>
                           <td className="muted small">
+                            {s.rpe ? `RPE ${s.rpe} ` : ''}
                             {s.weight && s.reps && !s.warmup ? `~${Math.round(e1rm(s.weight, s.reps))} 1RM` : ''}
+                            {s.note ? ` · ${s.note}` : ''}
                           </td>
                         </tr>
                       ))}

@@ -3,6 +3,8 @@ import { exportBackup, importBackup } from '../lib/backup';
 import { setSetting, useSettings } from '../lib/settings';
 import { isIOS, isStandalone } from '../lib/device';
 import { searchYouTubeShorts } from '../lib/video';
+import { DEFAULT_BAR } from '../lib/progression';
+import { NumInput } from '../components/NumInput';
 
 export default function SettingsPage() {
   const s = useSettings();
@@ -74,6 +76,14 @@ export default function SettingsPage() {
               </button>
             ))}
           </div>
+        </label>
+        <label>
+          Barbell weight (plate calculator)
+          <NumInput
+            value={s.barWeight}
+            placeholder={`${DEFAULT_BAR[s.unit]} ${s.unit}`}
+            onCommit={(v) => setSetting('barWeight', v)}
+          />
         </label>
         <label>
           Rest timer after each set

@@ -8,6 +8,10 @@ Runs as an installable web app (PWA) on your phone. Works offline. All data stay
 
 - **Workout sessions with a running timer** – start a workout, add exercises, tick off sets. Total time, sets and volume are saved per session.
 - **"What did I lift last time?"** – every exercise shows your last session (`Last 3 days ago: 80×8, 80×8, 80×6`), and each set row has a *Previous* column you can tap to copy.
+- **Next-weight suggestions** – double progression: hit the top of your rep range (default 8–12, adjustable per exercise) on every set and it suggests adding weight; otherwise it suggests one more rep. Tap *Use* to fill it in.
+- **Personal records** – 🏆 on any set that beats your heaviest weight, best estimated 1RM, or most reps at that weight, with a pop-up when it happens.
+- **Plate calculator** – barbell exercises show which plates to load per side (bar weight in Settings).
+- **Notes & effort** – a note per exercise per workout (shown next time), plus an optional per-set note and RPE (tap the set number).
 - **Smart pre-fill** – adding an exercise pre-fills the sets from last time, so you just adjust and tick.
 - **Rest timer** – starts automatically when you complete a set (configurable; beeps on iPhone, vibrates on Android).
 - **Warm-up sets** – tap the set number to mark a set as warm-up (excluded from PRs and volume).

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Exercise, type Workout, type WorkoutSet } from '../lib/db';
@@ -6,6 +6,15 @@ import { exerciseHistory, type ExerciseSession } from '../lib/stats';
 import { addExerciseToWorkout, addSet, moveExercise, removeExerciseFromWorkout } from '../lib/workout';
 import { fmtNum, relativeDays } from '../lib/format';
 import { useSettings } from '../lib/settings';
+import {
+  applySuggestion,
+  DEFAULT_BAR,
+  findPRs,
+  platesPerSide,
+  PR_LABEL,
+  suggestNext,
+  type PRKind,
+} from '../lib/progression';
 import { ExercisePicker } from './ExercisePicker';
 import { NumInput } from './NumInput';
 import { Icon } from './Icon';
@@ -14,9 +23,12 @@ import { VideoPanel } from './VideoPanel';
 import { RestTimer } from './RestTimer';
 import { unlockAudio } from '../lib/device';
 
+type Unit = 'kg' | 'lb';
+
 export function WorkoutEditor({ workout, active }: { workout: Workout; active: boolean }) {
   const [picking, setPicking] = useState(false);
   const [rest, setRest] = useState<{ endsAt: number; total: number } | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
   const settings = useSettings();
   const exercises = useLiveQuery(() => db.exercises.bulkGet(workout.exerciseIds), [workout.exerciseIds.join()]);
   const sets = useLiveQuery(() => db.sets.where('workoutId').equals(workout.id).toArray(), [workout.id]);
@@ -25,6 +37,14 @@ export function WorkoutEditor({ workout, active }: { workout: Workout; active: b
     if (!active || !settings.restSeconds) return;
     setRest({ endsAt: Date.now() + settings.restSeconds * 1000, total: settings.restSeconds });
   }, [active, settings.restSeconds]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 3000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const bar = settings.barWeight ?? DEFAULT_BAR[settings.unit];
 
   return (
     <>
@@ -38,7 +58,9 @@ export function WorkoutEditor({ workout, active }: { workout: Workout; active: b
             exercise={ex}
             sets={(sets ?? []).filter((s) => s.exerciseId === id).sort((a, b) => a.order - b.order)}
             unit={settings.unit}
+            bar={bar}
             onSetDone={onSetDone}
+            onPR={active ? setToast : undefined}
             isFirst={i === 0}
             isLast={i === workout.exerciseIds.length - 1}
           />
@@ -55,6 +77,12 @@ export function WorkoutEditor({ workout, active }: { workout: Workout; active: b
         exclude={workout.exerciseIds}
         onPick={(id) => addExerciseToWorkout(workout.id, id)}
       />
+
+      {toast && (
+        <div className="toast" role="status" onClick={() => setToast(null)}>
+          {toast}
+        </div>
+      )}
 
       {rest && (
         <RestTimer
@@ -73,26 +101,68 @@ function ExerciseBlock({
   exercise,
   sets,
   unit,
+  bar,
   onSetDone,
+  onPR,
   isFirst,
   isLast,
 }: {
   workout: Workout;
   exercise: Exercise;
   sets: WorkoutSet[];
-  unit: string;
+  unit: Unit;
+  bar: number;
   onSetDone: () => void;
+  onPR?: (msg: string) => void;
   isFirst: boolean;
   isLast: boolean;
 }) {
   const [menu, setMenu] = useState(false);
   const [video, setVideo] = useState(false);
-  const prev = useLiveQuery<ExerciseSession | null>(
+  const [noteOpen, setNoteOpen] = useState(false);
+  const history = useLiveQuery<ExerciseSession[]>(
     async () =>
-      (await exerciseHistory(exercise.id, workout.id)).find((h) => h.workout.startedAt < workout.startedAt) ?? null,
+      (await exerciseHistory(exercise.id, workout.id)).filter((h) => h.workout.startedAt < workout.startedAt),
     [exercise.id, workout.id, workout.startedAt],
   );
-  const prevWorking = prev?.sets ?? [];
+  const prev = history?.[0] ?? null;
+  const prevSets = prev?.sets ?? [];
+  const prevNote = prev?.workout.exerciseNotes?.[exercise.id];
+  const note = workout.exerciseNotes?.[exercise.id] ?? '';
+
+  const suggestion = prev ? suggestNext(prevSets, exercise, unit) : null;
+  const pending = suggestion ? applySuggestion(sets, suggestion) : [];
+  const alreadyApplied = pending.every((p) => {
+    const s = sets.find((x) => x.id === p.id)!;
+    return s.weight === p.weight && s.reps === p.reps;
+  });
+
+  const prs = history ? findPRs(history.flatMap((h) => h.sets), sets) : new Map<string, PRKind[]>();
+
+  // Announce records as they happen (not the ones already there when the screen opened).
+  const announced = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!history) return;
+    if (announced.current == null) {
+      announced.current = new Set(prs.keys());
+      return;
+    }
+    for (const [id, kinds] of prs) {
+      if (announced.current.has(id)) continue;
+      announced.current.add(id);
+      const s = sets.find((x) => x.id === id);
+      if (s && onPR) {
+        onPR(`🏆 New PR! ${exercise.name}: ${fmtNum(s.weight)} ${unit} × ${fmtNum(s.reps)} (${kinds.map((k) => PR_LABEL[k].toLowerCase()).join(', ')})`);
+      }
+    }
+  });
+
+  function setNote(text: string) {
+    db.workouts.update(workout.id, { exerciseNotes: { ...(workout.exerciseNotes ?? {}), [exercise.id]: text } });
+  }
+
+  const nextSet = sets.find((s) => !s.done && !s.warmup) ?? sets.find((s) => !s.done);
+  const plates = exercise.equipment === 'Barbell' && nextSet?.weight ? platesPerSide(nextSet.weight, bar, unit) : null;
 
   return (
     <section className="card ex-block">
@@ -108,6 +178,7 @@ function ExerciseBlock({
           ) : (
             <div className="last-line muted">First time — no history yet</div>
           )}
+          {prevNote && <div className="last-note">📝 {prevNote}</div>}
         </div>
         <button
           className={`icon-btn ${exercise.videos.length ? 'accent' : ''}`}
@@ -123,6 +194,9 @@ function ExerciseBlock({
 
       {menu && (
         <div className="ex-menu">
+          <button className="chip" onClick={() => { setNoteOpen(true); setMenu(false); }}>
+            <Icon name="edit" size={16} /> Note
+          </button>
           <button className="chip" disabled={isFirst} onClick={() => moveExercise(workout.id, exercise.id, -1)}>
             <Icon name="up" size={16} /> Move up
           </button>
@@ -140,6 +214,48 @@ function ExerciseBlock({
         </div>
       )}
 
+      {suggestion && pending.length > 0 && (
+        <div className={`suggest ${alreadyApplied ? 'applied' : ''}`}>
+          <div className="suggest-text">
+            <span className="suggest-title">
+              <span className="suggest-label">{suggestion.kind === 'increase' ? 'Go up ↑' : 'Aim for'}</span>{' '}
+              <strong>
+                {suggestion.weight != null ? `${fmtNum(suggestion.weight)} ${unit} × ` : ''}
+                {suggestion.reps}
+                {suggestion.kind === 'reps' ? '+' : ''} reps
+              </strong>
+            </span>
+            <span className="muted small">{suggestion.reason}</span>
+          </div>
+          {alreadyApplied ? (
+            <span className="chip on">
+              <Icon name="check" size={14} /> Set
+            </span>
+          ) : (
+            <button
+              className="chip"
+              onClick={() =>
+                db.transaction('rw', db.sets, () =>
+                  Promise.all(pending.map((p) => db.sets.update(p.id, { weight: p.weight, reps: p.reps }))),
+                )
+              }
+            >
+              Use
+            </button>
+          )}
+        </div>
+      )}
+
+      {(noteOpen || note) && (
+        <textarea
+          className="ex-note"
+          placeholder="Note for this exercise today (seat height, grip, how it felt…)"
+          value={note}
+          autoFocus={noteOpen && !note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      )}
+
       <div className="sets">
         <div className="set-row set-head">
           <span>Set</span>
@@ -153,14 +269,25 @@ function ExerciseBlock({
             key={s.id}
             set={s}
             label={s.warmup ? 'W' : String(sets.slice(0, i + 1).filter((x) => !x.warmup).length)}
-            prev={prevWorking[i]}
+            prev={prevSets[i]}
+            pr={prs.get(s.id)}
+            unit={unit}
+            bar={bar}
             onDone={onSetDone}
           />
         ))}
       </div>
-      <button className="btn btn-small btn-ghost" onClick={() => addSet(workout.id, exercise.id)}>
-        <Icon name="plus" size={16} /> Add set
-      </button>
+      <div className="ex-foot">
+        <button className="btn btn-small btn-ghost" onClick={() => addSet(workout.id, exercise.id)}>
+          <Icon name="plus" size={16} /> Add set
+        </button>
+        {plates && (
+          <span className="plates-line" title={`Bar ${bar} ${unit}`}>
+            <PlateChips plates={plates.plates} /> <span className="muted">per side</span>
+            {plates.leftover > 0 && <span className="muted"> (+{fmtNum(plates.leftover)} {unit} left)</span>}
+          </span>
+        )}
+      </div>
 
       <Sheet open={video} onClose={() => setVideo(false)} title={exercise.name} tall>
         <VideoPanel exercise={exercise} />
@@ -169,25 +296,55 @@ function ExerciseBlock({
   );
 }
 
+export function PlateChips({ plates }: { plates: number[] }) {
+  if (!plates.length) return <span className="muted">Empty bar</span>;
+  const grouped: [number, number][] = [];
+  for (const p of plates) {
+    const last = grouped[grouped.length - 1];
+    if (last && last[0] === p) last[1]++;
+    else grouped.push([p, 1]);
+  }
+  return (
+    <span className="plates">
+      {grouped.map(([p, c]) => (
+        <span key={p} className="plate">
+          {c > 1 ? `${c}×` : ''}
+          {fmtNum(p)}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+const RPE_VALUES = [6, 7, 8, 9, 10];
+
 function SetRow({
   set,
   label,
   prev,
+  pr,
+  unit,
+  bar,
   onDone,
 }: {
   set: WorkoutSet;
   label: string;
   prev?: WorkoutSet;
+  pr?: PRKind[];
+  unit: Unit;
+  bar: number;
   onDone: () => void;
 }) {
   const [menu, setMenu] = useState(false);
   const update = (patch: Partial<WorkoutSet>) => db.sets.update(set.id, patch);
+  const plates = menu && set.weight ? platesPerSide(set.weight, bar, unit) : null;
 
   return (
     <>
       <div className={`set-row ${set.done ? 'done' : ''} ${set.warmup ? 'warmup' : ''}`}>
-        <button className="set-num" onClick={() => setMenu(!menu)} aria-label="Set options">
+        <button className="set-num" onClick={() => setMenu(!menu)} aria-label="Set options: warm-up, effort, note, plates">
           {label}
+          {pr && <span className="pr-badge" title={pr.map((k) => PR_LABEL[k]).join(', ')}>🏆</span>}
         </button>
         <button
           className="prev"
@@ -229,20 +386,50 @@ function SetRow({
           <Icon name="check" size={18} />
         </button>
       </div>
+
+      {(set.rpe || set.note || pr) && !menu && (
+        <div className="set-meta" onClick={() => setMenu(true)}>
+          {pr && <span className="pr-text">🏆 {pr.map((k) => PR_LABEL[k]).join(' · ')}</span>}
+          {set.rpe && <span className="rpe">RPE {set.rpe}</span>}
+          {set.note && <span className="muted">{set.note}</span>}
+        </div>
+      )}
+
       {menu && (
         <div className="set-menu">
-          <button
-            className="chip"
-            onClick={() => {
-              update({ warmup: !set.warmup });
-              setMenu(false);
-            }}
-          >
-            {set.warmup ? 'Mark as working set' : 'Mark as warm-up'}
-          </button>
-          <button className="chip danger" onClick={() => db.sets.delete(set.id)}>
-            <Icon name="trash" size={16} /> Delete set
-          </button>
+          <div className="set-menu-row">
+            <span className="muted small">Effort (RPE)</span>
+            <div className="chips">
+              {RPE_VALUES.map((v) => (
+                <button key={v} className={`chip ${set.rpe === v ? 'on' : ''}`} onClick={() => update({ rpe: set.rpe === v ? undefined : v })}>
+                  {v}
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="muted small rpe-help">10 = nothing left · 9 = 1 rep left · 8 = 2 left · 7 = 3 left</p>
+          <input
+            className="set-note"
+            placeholder="Set note (optional)"
+            defaultValue={set.note ?? ''}
+            onChange={(e) => update({ note: e.target.value || undefined })}
+          />
+          {plates && (
+            <div className="plates-line">
+              <PlateChips plates={plates.plates} /> <span className="muted">per side · {fmtNum(bar)} {unit} bar</span>
+            </div>
+          )}
+          <div className="chips">
+            <button className="chip" onClick={() => update({ warmup: !set.warmup })}>
+              {set.warmup ? 'Mark as working set' : 'Mark as warm-up'}
+            </button>
+            <button className="chip danger" onClick={() => db.sets.delete(set.id)}>
+              <Icon name="trash" size={16} /> Delete set
+            </button>
+            <button className="chip" onClick={() => setMenu(false)}>
+              Done
+            </button>
+          </div>
         </div>
       )}
     </>

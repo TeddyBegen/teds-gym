@@ -5,12 +5,15 @@ export interface Settings {
   unit: 'kg' | 'lb';
   restSeconds: number;
   youtubeApiKey: string;
+  /** Barbell weight for the plate calculator; null = 20 kg / 45 lb. */
+  barWeight: number | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   unit: 'kg',
   restSeconds: 90,
   youtubeApiKey: '',
+  barWeight: null,
 };
 
 export function useSettings(): Settings {
