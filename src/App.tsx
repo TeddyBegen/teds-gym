@@ -8,6 +8,7 @@ import HistoryPage from './pages/HistoryPage';
 import HistoryDetailPage from './pages/HistoryDetailPage';
 import SettingsPage from './pages/SettingsPage';
 import DiscoverPage from './pages/DiscoverPage';
+import StatsPage from './pages/StatsPage';
 import { Icon } from './components/Icon';
 
 export default function App() {
@@ -23,6 +24,7 @@ export default function App() {
           <Route path="/history/:id" element={<HistoryDetailPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/discover" element={<DiscoverPage />} />
+          <Route path="/stats" element={<StatsPage />} />
         </Routes>
       </main>
       <nav className="tabbar">
@@ -38,6 +40,10 @@ export default function App() {
         <NavLink to="/history">
           <Icon name="calendar" />
           <span>History</span>
+        </NavLink>
+        <NavLink to="/stats">
+          <Icon name="chart" />
+          <span>Stats</span>
         </NavLink>
         <NavLink to="/settings">
           <Icon name="settings" />

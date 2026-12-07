@@ -1,5 +1,6 @@
-import { db, uid, type WorkoutSet } from './db';
-import { lastSession } from './stats';
+import { db, uid } from './db';
+import { exerciseHistory } from './stats';
+import { applySuggestion, suggestNext } from './progression';
 
 export async function getActiveWorkout() {
   const all = await db.workouts.orderBy('startedAt').reverse().limit(20).toArray();
@@ -14,29 +15,39 @@ export async function startWorkout(): Promise<string> {
   return id;
 }
 
-/** Adds an exercise to a workout, pre-filling sets from the last time it was performed. */
+/**
+ * Adds an exercise to a workout. Sets are pre-filled from last time with progressive
+ * overload already applied (next weight / +1 rep / deload), so you can just lift and tick.
+ */
 export async function addExerciseToWorkout(workoutId: string, exerciseId: string) {
   const workout = await db.workouts.get(workoutId);
-  if (!workout || workout.exerciseIds.includes(exerciseId)) return;
-  const prev = await lastSession(exerciseId, workoutId);
-  const template: Pick<WorkoutSet, 'weight' | 'reps' | 'warmup'>[] = prev?.sets.length
-    ? prev.sets.map((s) => ({ weight: s.weight, reps: s.reps, warmup: s.warmup }))
-    : [{ weight: null, reps: null }];
+  const exercise = await db.exercises.get(exerciseId);
+  if (!workout || !exercise || workout.exerciseIds.includes(exerciseId)) return;
+  const history = (await exerciseHistory(exerciseId, workoutId)).filter((h) => h.workout.startedAt < workout.startedAt);
+  const prev = history[0];
+  const unit = ((await db.settings.get('unit'))?.value as 'kg' | 'lb' | undefined) ?? 'kg';
+  const base = (prev?.sets.length ? prev.sets : [{ weight: null, reps: null, warmup: false }]).map((s, i) => ({
+    id: uid(),
+    workoutId,
+    exerciseId,
+    order: i,
+    weight: s.weight,
+    reps: s.reps,
+    warmup: s.warmup,
+    done: false,
+    performedAt: workout.startedAt,
+  }));
+  const suggestion = prev ? suggestNext(prev.sets, exercise, unit, history.map((h) => h.sets)) : null;
+  if (suggestion) {
+    for (const u of applySuggestion(base, suggestion)) {
+      const s = base.find((x) => x.id === u.id)!;
+      s.weight = u.weight;
+      s.reps = u.reps;
+    }
+  }
   await db.transaction('rw', db.workouts, db.sets, async () => {
     await db.workouts.update(workoutId, { exerciseIds: [...workout.exerciseIds, exerciseId] });
-    await db.sets.bulkAdd(
-      template.map((t, i) => ({
-        id: uid(),
-        workoutId,
-        exerciseId,
-        order: i,
-        weight: t.weight,
-        reps: t.reps,
-        warmup: t.warmup,
-        done: false,
-        performedAt: workout.startedAt,
-      })),
-    );
+    await db.sets.bulkAdd(base);
   });
 }
 
@@ -104,4 +115,20 @@ export async function setWorkoutTimes(workoutId: string, startedAt: number, ende
     await db.workouts.update(workoutId, { startedAt, endedAt });
     await db.sets.where('workoutId').equals(workoutId).modify({ performedAt: startedAt });
   });
+}
+
+/** Start (or extend the running) workout with suggested exercises, adding any new ones to My exercises. */
+export async function startSuggestedWorkout(
+  items: { name: string; muscle: string; equipment?: string; exerciseId?: string }[],
+  title?: string,
+): Promise<string> {
+  const { upsertExercise } = await import('./exercises');
+  const active = await getActiveWorkout();
+  const id = await startWorkout();
+  if (!active && title) await db.workouts.update(id, { name: title });
+  for (const it of items) {
+    const exId = it.exerciseId ?? (await upsertExercise({ name: it.name, muscle: it.muscle, equipment: it.equipment }));
+    await addExerciseToWorkout(id, exId);
+  }
+  return id;
 }

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type VideoRef } from '../lib/db';
 import { MUSCLE_GROUPS } from '../lib/seed';
@@ -15,7 +15,8 @@ export default function DiscoverPage() {
   const navigate = useNavigate();
   const { youtubeApiKey } = useSettings();
   const [q, setQ] = useState(params.get('q') ?? '');
-  const [muscle, setMuscle] = useState<string | null>(null);
+  const location = useLocation();
+  const [muscle, setMuscle] = useState<string | null>((location.state as { muscle?: string } | null)?.muscle ?? null);
   const [mode, setMode] = useState<SearchMode>('shorts');
   const [videoQuery, setVideoQuery] = useState('');
   const [videos, setVideos] = useState<YouTubeResult[] | null>(null);

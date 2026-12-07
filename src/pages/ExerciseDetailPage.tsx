@@ -10,6 +10,7 @@ import { VideoPanel } from '../components/VideoPanel';
 import { ExerciseForm } from '../components/ExerciseForm';
 import { ProgressChart, type Point } from '../components/ProgressChart';
 import { toggleFavorite } from '../lib/exercises';
+import { isStalled, repMax, suggestNext, DEFAULT_REP_MAX, DEFAULT_REP_MIN, defaultIncrement } from '../lib/progression';
 
 type Metric = 'weight' | 'e1rm' | 'volume';
 
@@ -102,6 +103,43 @@ export default function ExerciseDetailPage() {
             </div>
           </section>
 
+          {(() => {
+            const sug = suggestNext(finished[0].sets, exercise, unit, finished.map((h) => h.sets));
+            const stalled = isStalled(finished.map((h) => h.sets));
+            const min = exercise.repMin ?? DEFAULT_REP_MIN;
+            const max = exercise.repMax ?? DEFAULT_REP_MAX;
+            const inc = exercise.increment ?? defaultIncrement(exercise.equipment, unit);
+            return (
+              <section className="card next-session">
+                <div className="last-card-head">
+                  <span className="eyebrow">Next session</span>
+                  {stalled && <span className="status warn small">⏸ Stalled</span>}
+                </div>
+                {sug ? (
+                  <>
+                    <div className="next-big">
+                      {sug.kind === 'increase' ? 'Go up ↑ ' : sug.kind === 'deload' ? 'Deload ↓ ' : 'Aim for '}
+                      <strong>
+                        {sug.weight != null ? `${fmtNum(sug.weight)} ${unit} × ` : ''}
+                        {sug.reps}
+                        {sug.kind === 'reps' ? '+' : ''}
+                      </strong>
+                    </div>
+                    <div className="muted small">{sug.reason}</div>
+                  </>
+                ) : (
+                  <div className="muted small">Log some working sets to get a target.</div>
+                )}
+                <div className="muted small prog-rule">
+                  Progression: {min}–{max} reps, +{fmtNum(inc)} {unit} when you hit {max} on every set ·{' '}
+                  <button className="link-btn" onClick={() => setEditing(true)}>
+                    change
+                  </button>
+                </div>
+              </section>
+            );
+          })()}
+
           <div className="kpis three">
             <div className="kpi">
               <div className="kpi-val">
@@ -120,6 +158,24 @@ export default function ExerciseDetailPage() {
               <div className="kpi-label">sessions</div>
             </div>
           </div>
+
+          {sum.bestE1rm && (
+            <section className="card">
+              <h2 className="section-title flush">Estimated rep maxes</h2>
+              <div className="repmax">
+                {[1, 3, 5, 8, 10, 12].map((r) => (
+                  <div key={r}>
+                    <div className="repmax-val">{fmtNum(Math.round(repMax(sum.bestE1rm!.value, r) * 2) / 2)}</div>
+                    <div className="muted small">{r === 1 ? '1RM' : `${r} reps`}</div>
+                  </div>
+                ))}
+              </div>
+              <p className="muted small flush-p">
+                Based on your best set, {fmtNum(sum.bestE1rm.set.weight)} {unit} × {fmtNum(sum.bestE1rm.set.reps)}. Estimates are less
+                accurate above ~10 reps.
+              </p>
+            </section>
+          )}
 
           <section className="card">
             <div className="chips">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkoutSet } from '../db';
-import { applySuggestion, findPRs, platesPerSide, suggestNext } from '../progression';
+import { applySuggestion, findPRs, isStalled, platesPerSide, repMax, suggestNext } from '../progression';
 
 let n = 0;
 const set = (weight: number | null, reps: number | null, extra: Partial<WorkoutSet> = {}): WorkoutSet => ({
@@ -37,6 +37,34 @@ describe('suggestNext (double progression)', () => {
     const cur = [set(40, 10, { warmup: true, done: false }), set(80, 12, { done: true }), set(80, 10, { done: false })];
     const upd = applySuggestion(cur, { kind: 'increase', weight: 82.5, reps: 8, reason: '' });
     expect(upd).toEqual([{ id: cur[2].id, weight: 82.5, reps: 8 }]);
+  });
+});
+
+describe('stalls and deloads', () => {
+  const ex = { equipment: 'Barbell' };
+  it('suggests a ~10% deload after 3 sessions without beating the previous best', () => {
+    const sessions = [[set(100, 8)], [set(100, 8)], [set(100, 8)], [set(100, 8)]];
+    expect(isStalled(sessions)).toBe(true);
+    expect(suggestNext(sessions[0], ex, 'kg', sessions)).toMatchObject({ kind: 'deload', weight: 90, reps: 8 });
+  });
+  it('does not keep deloading while building back up', () => {
+    const sessions = [[set(90, 9)], [set(90, 8)], [set(100, 8)], [set(100, 8)], [set(100, 8)]];
+    expect(isStalled(sessions)).toBe(false);
+    expect(suggestNext(sessions[0], ex, 'kg', sessions)?.kind).toBe('reps');
+  });
+  it('is not stalled while improving', () => {
+    expect(isStalled([[set(100, 9)], [set(100, 8)], [set(100, 8)], [set(100, 8)]])).toBe(false);
+  });
+  it('estimates rep maxes', () => {
+    expect(Math.round(repMax(100, 10))).toBe(75);
+    expect(repMax(100, 1)).toBe(100);
+  });
+});
+
+describe('applySuggestion with pyramids', () => {
+  it('only progresses the top-weight sets', () => {
+    const cur = [set(60, 10, { done: false }), set(80, 5, { done: false })];
+    expect(applySuggestion(cur, { kind: 'reps', weight: 80, reps: 6, reason: '' })).toEqual([{ id: cur[1].id, weight: 80, reps: 6 }]);
   });
 });
 

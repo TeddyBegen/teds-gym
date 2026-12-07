@@ -5,6 +5,7 @@ import { db, type Workout } from '../lib/db';
 import { addExerciseToWorkout, deleteWorkout, finishWorkout, startWorkout } from '../lib/workout';
 import { defaultWorkoutName, formatDate, formatDuration, formatDurationShort } from '../lib/format';
 import { WorkoutEditor } from '../components/WorkoutEditor';
+import { NextWorkoutCard } from '../components/NextWorkoutCard';
 import { Icon } from '../components/Icon';
 import { volume } from '../lib/stats';
 import { useSettings } from '../lib/settings';
@@ -102,6 +103,8 @@ function StartScreen() {
       <button className="btn btn-accent btn-block btn-big" onClick={() => startWorkout()}>
         <Icon name="plus" /> Start empty workout
       </button>
+
+      <NextWorkoutCard compact />
 
       {thisWeek.length > 0 && (
         <div className="kpis">

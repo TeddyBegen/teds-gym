@@ -36,7 +36,7 @@ describe('workouts', () => {
     expect(a).toBe(b);
   });
 
-  it('prefills sets from last session and tracks history', async () => {
+  it('prefills sets from last session with progressive overload applied', async () => {
     await logWorkout(bench, [[60, 10], [70, 8], [80, 5]]);
     const wid = await startWorkout();
     await addExerciseToWorkout(wid, bench);
@@ -44,7 +44,7 @@ describe('workouts', () => {
     expect(pre.map((s) => [s.weight, s.reps, s.done])).toEqual([
       [60, 10, false],
       [70, 8, false],
-      [80, 5, false],
+      [80, 6, false], // top set: +1 rep (double progression)
     ]);
 
     const last = await lastSession(bench, wid);

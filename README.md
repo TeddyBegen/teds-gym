@@ -8,7 +8,7 @@ Runs as an installable web app (PWA) on your phone. Works offline. All data stay
 
 - **Workout sessions with a running timer** – start a workout, add exercises, tick off sets. Total time, sets and volume are saved per session.
 - **"What did I lift last time?"** – every exercise shows your last session (`Last 3 days ago: 80×8, 80×8, 80×6`), and each set row has a *Previous* column you can tap to copy.
-- **Next-weight suggestions** – double progression: hit the top of your rep range (default 8–12, adjustable per exercise) on every set and it suggests adding weight; otherwise it suggests one more rep. Tap *Use* to fill it in.
+- **Progressive overload, built in per exercise** – every exercise has a rep range and weight step (defaults by equipment, editable). When you add it to a workout, sets are pre-filled with the next target: hit the top of the range on every set → more weight; otherwise → one more rep; stalled 3 sessions → ~10% deload. Pyramid/back-off sets keep their weights.
 - **Personal records** – 🏆 on any set that beats your heaviest weight, best estimated 1RM, or most reps at that weight, with a pop-up when it happens.
 - **Plate calculator** – barbell exercises show which plates to load per side (bar weight in Settings).
 - **Notes & effort** – a note per exercise per workout (shown next time), plus an optional per-set note and RPE (tap the set number).
@@ -21,6 +21,9 @@ Runs as an installable web app (PWA) on your phone. Works offline. All data stay
   - Or tap *YouTube* / *Instagram* to search there, then paste the link back.
 - **Discover** – search 130+ exercises (or anything you type), watch quick demo Shorts or longer *explained* tutorials, then add the exercise to your list or ★ favorites with one tap — the chosen video is saved with it.
 - **Favorites** – starred exercises sit at the top of your list and the workout picker, with a ★ Favorites filter.
+- **Stats** – workouts per week, streak, average session, weekly chart (workouts/sets/volume), muscle balance vs weekly set targets, estimated 1RM/5RM/10RM per lift with progressing/stalled status, and recent PRs.
+- **Suggestions** – flags neglected muscle groups, push/pull and upper/lower imbalance, stalled lifts, and training frequency.
+- **Suggested next workout** – picks the most neglected muscle groups (skipping ones still recovering) and exercises to hit them, favoring your favorites and lifts you already do. One tap to start it.
 - **Repeat a recent workout** – one tap to start a new session with the same exercises.
 - **History** – all workouts grouped by month, with duration and every set. Past workouts can be edited.
 - **Backup / restore** – export and import everything as JSON.

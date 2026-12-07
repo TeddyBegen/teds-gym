@@ -1,0 +1,240 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../lib/db';
+import {
+  exerciseTrends,
+  insights,
+  lastTrained,
+  MAJOR_MUSCLES,
+  MUSCLE_TARGETS,
+  muscleSets,
+  prTimeline,
+  weekStreak,
+  weeklyStats,
+  type TrendStatus,
+} from '../lib/analytics';
+import { repMax, PR_LABEL } from '../lib/progression';
+import { fmtNum, formatDate, formatDurationShort, relativeDays } from '../lib/format';
+import { useSettings } from '../lib/settings';
+import { NextWorkoutCard } from '../components/NextWorkoutCard';
+import { Icon } from '../components/Icon';
+
+const DAY = 86400000;
+const STATUS: Record<TrendStatus, { label: string; cls: string }> = {
+  progressing: { label: '↑ Progressing', cls: 'good' },
+  steady: { label: '→ Steady', cls: '' },
+  stalled: { label: '⏸ Stalled', cls: 'warn' },
+  declining: { label: '↓ Declining', cls: 'bad' },
+  new: { label: 'New', cls: '' },
+};
+
+export default function StatsPage() {
+  const { unit } = useSettings();
+  const [metric, setMetric] = useState<'workouts' | 'sets' | 'volume'>('workouts');
+  const [range, setRange] = useState<7 | 28>(7);
+  const data = useLiveQuery(async () => {
+    const [workouts, sets, exercises] = await Promise.all([db.workouts.toArray(), db.sets.toArray(), db.exercises.toArray()]);
+    return { workouts, sets, exercises };
+  }, []);
+  if (!data) return null;
+
+  const now = Date.now();
+  const finished = data.workouts.filter((w) => w.endedAt);
+  const last7 = finished.filter((w) => w.startedAt >= now - 7 * DAY);
+  const last30 = finished.filter((w) => w.startedAt >= now - 30 * DAY);
+  const mins = (ws: typeof finished) => ws.reduce((a, w) => a + (w.endedAt! - w.startedAt), 0);
+  const weeks = weeklyStats(data, 12, now);
+  const ms = muscleSets(data, now - range * DAY);
+  const lt = lastTrained(data);
+  const trends = exerciseTrends(data, now);
+  const prs = prTimeline(data).filter((p) => p.date >= now - 30 * DAY);
+  const tips = insights(data, now);
+  const factor = range / 7;
+
+  return (
+    <div className="page">
+      <h1>Stats</h1>
+
+      <div className="kpis">
+        <div className="kpi">
+          <div className="kpi-val">{last7.length}</div>
+          <div className="kpi-label">workouts · 7 days ({formatDurationShort(mins(last7))})</div>
+        </div>
+        <div className="kpi">
+          <div className="kpi-val">{weekStreak(data, now)}</div>
+          <div className="kpi-label">week streak</div>
+        </div>
+        <div className="kpi">
+          <div className="kpi-val">{last30.length}</div>
+          <div className="kpi-label">workouts · 30 days</div>
+        </div>
+        <div className="kpi">
+          <div className="kpi-val">{finished.length ? formatDurationShort(mins(finished) / finished.length) : '–'}</div>
+          <div className="kpi-label">avg session · {finished.length} total</div>
+        </div>
+      </div>
+
+      <NextWorkoutCard />
+
+      <section className="card">
+        <div className="card-head">
+          <h2 className="section-title flush">Muscle balance</h2>
+          <div className="seg mini">
+            {([7, 28] as const).map((r) => (
+              <button key={r} className={range === r ? 'on' : ''} onClick={() => setRange(r)}>
+                {r === 7 ? 'Week' : 'Month'}
+              </button>
+            ))}
+          </div>
+        </div>
+        <p className="muted small">Working sets vs a weekly target (~10–20 sets per muscle builds muscle).</p>
+        <div className="balance">
+          {MAJOR_MUSCLES.map((m) => {
+            const target = MUSCLE_TARGETS[m] * factor;
+            const pct = Math.min(1, ms[m] / target);
+            const cls = pct >= 1 ? 'good' : pct >= 0.5 ? 'ok' : 'low';
+            return (
+              <div key={m} className="bal-row">
+                <span className="bal-name">{m}</span>
+                <div className="bal-track">
+                  <div className={`bal-fill ${cls}`} style={{ width: `${Math.max(pct * 100, 2)}%` }} />
+                </div>
+                <span className="bal-num">
+                  {fmtNum(Math.round(ms[m] * 10) / 10)}/{fmtNum(target)}
+                </span>
+                <span className="bal-last muted">{lt[m] ? relativeDays(lt[m]!) : 'never'}</span>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {tips.length > 0 && (
+        <section className="card">
+          <h2 className="section-title flush">Suggestions</h2>
+          <ul className="insights">
+            {tips.map((t, i) => (
+              <li key={i} className={`insight ${t.tone}`}>
+                <div className="insight-title">
+                  {t.exerciseId ? <Link to={`/exercises/${t.exerciseId}`}>{t.title}</Link> : t.title}
+                </div>
+                <div className="muted small">{t.detail}</div>
+                {t.muscle && (
+                  <Link className="chip insight-link" to={`/discover`} state={{ muscle: t.muscle }}>
+                    <Icon name="compass" size={14} /> {t.muscle} exercises
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="card">
+        <div className="card-head">
+          <h2 className="section-title flush">Last 12 weeks</h2>
+          <div className="seg mini">
+            {(['workouts', 'sets', 'volume'] as const).map((k) => (
+              <button key={k} className={metric === k ? 'on' : ''} onClick={() => setMetric(k)}>
+                {k[0].toUpperCase() + k.slice(1)}
+              </button>
+            ))}
+          </div>
+        </div>
+        <WeeklyBars values={weeks.map((w) => ({ t: w.weekStart, v: metric === 'volume' ? w.volume : w[metric] }))} unit={metric === 'volume' ? unit : ''} />
+      </section>
+
+      {trends.length > 0 && (
+        <section className="card">
+          <h2 className="section-title flush">Strength · estimated maxes</h2>
+          <p className="muted small">Estimated from your best set (Epley formula). Tap a lift for details.</p>
+          <ul className="list trends">
+            {trends.slice(0, 12).map((t) => (
+              <li key={t.exercise.id}>
+                <Link to={`/exercises/${t.exercise.id}`} className="row">
+                  <div className="row-main">
+                    <div className="row-title">{t.exercise.name}</div>
+                    <div className="row-sub">
+                      5RM ~{Math.round(repMax(t.currentE1rm, 5))} · 10RM ~{Math.round(repMax(t.currentE1rm, 10))} {unit}
+                    </div>
+                  </div>
+                  <div className="row-meta">
+                    <div>
+                      <strong>{Math.round(t.bestE1rm)}</strong> {unit}
+                    </div>
+                    <div className="small">
+                      <span className={`status ${STATUS[t.status].cls}`}>{STATUS[t.status].label}</span>
+                      {t.change30 != null && (
+                        <span className={Math.round(t.change30) > 0 ? 'pos' : Math.round(t.change30) < 0 ? 'neg' : 'muted'}>
+                          {' '}
+                          {Math.round(t.change30) > 0 ? '+' : ''}
+                          {t.change30.toFixed(0)}%
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {prs.length > 0 && (
+        <section className="card">
+          <h2 className="section-title flush">🏆 PRs · last 30 days ({prs.length})</h2>
+          <ul className="list">
+            {prs.slice(0, 15).map((p) => (
+              <li key={p.set.id} className="pr-row">
+                <div className="row-main">
+                  <div className="row-title">{p.exercise.name}</div>
+                  <div className="row-sub">{p.kinds.map((k) => PR_LABEL[k]).join(' · ')}</div>
+                </div>
+                <div className="row-meta">
+                  <div>
+                    <strong>{fmtNum(p.set.weight)}</strong> {unit} × {fmtNum(p.set.reps)}
+                  </div>
+                  <div className="muted small">{formatDate(p.date)}</div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function WeeklyBars({ values, unit }: { values: { t: number; v: number }[]; unit: string }) {
+  const max = Math.max(1, ...values.map((v) => v.v));
+  const W = 340;
+  const H = 120;
+  const bw = W / values.length;
+  const fmt = (v: number) => (v >= 10000 ? `${Math.round(v / 1000)}k` : fmtNum(Math.round(v)));
+  return (
+    <svg className="bars" viewBox={`0 0 ${W} ${H + 18}`} role="img" aria-label="Weekly chart">
+      {values.map((d, i) => {
+        const h = (d.v / max) * (H - 16);
+        const x = i * bw + 3;
+        const current = i === values.length - 1;
+        return (
+          <g key={d.t}>
+            <rect x={x} y={H - h} width={bw - 6} height={Math.max(h, d.v ? 2 : 0)} rx={3} className={current ? 'bar cur' : 'bar'} />
+            {d.v > 0 && (
+              <text x={x + (bw - 6) / 2} y={H - h - 4} textAnchor="middle" className="axis">
+                {fmt(d.v)}
+              </text>
+            )}
+            {(i % 3 === 0 || current) && (
+              <text x={x + (bw - 6) / 2} y={H + 14} textAnchor="middle" className="axis">
+                {current ? 'now' : new Date(d.t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+              </text>
+            )}
+          </g>
+        );
+      })}
+      <title>{unit}</title>
+    </svg>
+  );
+}

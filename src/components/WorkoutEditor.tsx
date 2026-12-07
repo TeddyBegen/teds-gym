@@ -130,7 +130,7 @@ function ExerciseBlock({
   const prevNote = prev?.workout.exerciseNotes?.[exercise.id];
   const note = workout.exerciseNotes?.[exercise.id] ?? '';
 
-  const suggestion = prev ? suggestNext(prevSets, exercise, unit) : null;
+  const suggestion = prev ? suggestNext(prevSets, exercise, unit, history?.map((h) => h.sets)) : null;
   const pending = suggestion ? applySuggestion(sets, suggestion) : [];
   const alreadyApplied = pending.every((p) => {
     const s = sets.find((x) => x.id === p.id)!;
@@ -218,7 +218,7 @@ function ExerciseBlock({
         <div className={`suggest ${alreadyApplied ? 'applied' : ''}`}>
           <div className="suggest-text">
             <span className="suggest-title">
-              <span className="suggest-label">{suggestion.kind === 'increase' ? 'Go up ↑' : 'Aim for'}</span>{' '}
+              <span className="suggest-label">{suggestion.kind === 'increase' ? 'Go up ↑' : suggestion.kind === 'deload' ? 'Deload ↓' : 'Aim for'}</span>{' '}
               <strong>
                 {suggestion.weight != null ? `${fmtNum(suggestion.weight)} ${unit} × ` : ''}
                 {suggestion.reps}

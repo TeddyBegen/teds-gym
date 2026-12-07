@@ -20,7 +20,7 @@ export function defaultIncrement(equipment: string | undefined, unit: 'kg' | 'lb
 }
 
 export interface Suggestion {
-  kind: 'increase' | 'reps';
+  kind: 'increase' | 'reps' | 'deload';
   weight: number | null;
   reps: number;
   reason: string;
@@ -28,17 +28,41 @@ export interface Suggestion {
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
+const isWorkingSet = (s: WorkoutSet) => !s.warmup && s.done && s.reps != null && s.reps > 0;
+
+/** Best estimated 1RM and top weight of one session. */
+export function sessionBest(sets: WorkoutSet[]): { e1rm: number; topWeight: number } | null {
+  const w = sets.filter((s) => isWorkingSet(s) && (s.weight ?? 0) > 0);
+  if (!w.length) return null;
+  return { e1rm: Math.max(...w.map((s) => e1rm(s.weight!, s.reps!))), topWeight: Math.max(...w.map((s) => s.weight!)) };
+}
+
 /**
- * Double progression: work inside a rep range (default 8–12). When every set at your
- * top weight reaches the top of the range, add weight and drop back to the bottom;
- * otherwise keep the weight and add a rep.
+ * A lift is stalled when the last 3 sessions were at least as heavy as the session before
+ * them but none of them beat its estimated 1RM. (A deload breaks the pattern, so it
+ * won't keep suggesting deloads while you build back up.)
+ */
+export function isStalled(sessionsNewestFirst: WorkoutSet[][]): boolean {
+  const bests = sessionsNewestFirst.slice(0, 4).map(sessionBest);
+  if (bests.length < 4 || bests.some((b) => !b)) return false;
+  const [s0, s1, s2, base] = bests as { e1rm: number; topWeight: number }[];
+  return [s0, s1, s2].every((b) => b.topWeight >= base.topWeight && b.e1rm <= base.e1rm + 0.01);
+}
+
+/**
+ * Progressive overload, built in per exercise (double progression):
+ * work inside a rep range (default 8–12). When every set at your top weight reaches
+ * the top of the range, add the exercise's weight step and drop to the bottom of the
+ * range; otherwise keep the weight and add a rep. Stalled for 3 sessions → deload ~10%.
  */
 export function suggestNext(
   lastSets: WorkoutSet[],
   exercise: Pick<Exercise, 'equipment' | 'repMin' | 'repMax' | 'increment'>,
   unit: 'kg' | 'lb',
+  /** All previous sessions, newest first (sessions[0] = lastSets). Enables stall detection. */
+  sessions?: WorkoutSet[][],
 ): Suggestion | null {
-  const working = lastSets.filter((s) => !s.warmup && s.done && s.reps != null && s.reps > 0);
+  const working = lastSets.filter(isWorkingSet);
   if (!working.length) return null;
   const min = exercise.repMin ?? DEFAULT_REP_MIN;
   const max = Math.max(exercise.repMax ?? DEFAULT_REP_MAX, min);
@@ -49,6 +73,15 @@ export function suggestNext(
 
   if (topWeight <= 0) {
     return { kind: 'reps', weight: null, reps: lowest + 1, reason: `Beat ${lowest} reps on every set` };
+  }
+  if (sessions && isStalled(sessions)) {
+    const deload = Math.max(inc, Math.floor((topWeight * 0.9) / inc) * inc);
+    return {
+      kind: 'deload',
+      weight: round(deload),
+      reps: min,
+      reason: `No progress in 3 sessions. Drop ~10% and build back up`,
+    };
   }
   if (lowest >= max) {
     return {
@@ -66,14 +99,19 @@ export function suggestNext(
   };
 }
 
-/** New values for the not-yet-done working sets when applying a suggestion. */
+/**
+ * New values for the not-yet-done working sets when applying a suggestion.
+ * Only sets at your top weight change, so back-off/pyramid sets keep their weight.
+ */
 export function applySuggestion(sets: WorkoutSet[], s: Suggestion): { id: string; weight: number | null; reps: number }[] {
-  return sets
-    .filter((x) => !x.done && !x.warmup)
+  const working = sets.filter((x) => !x.warmup);
+  const top = Math.max(0, ...working.map((x) => x.weight ?? 0));
+  return working
+    .filter((x) => !x.done && (top === 0 || (x.weight ?? 0) === top))
     .map((x) => ({
       id: x.id,
       weight: s.weight ?? x.weight,
-      reps: s.kind === 'increase' ? s.reps : Math.max(x.reps ?? 0, s.reps),
+      reps: s.kind === 'reps' ? Math.max(x.reps ?? 0, s.reps) : s.reps,
     }));
 }
 
@@ -135,4 +173,9 @@ export function platesPerSide(total: number, bar: number, unit: 'kg' | 'lb'): { 
     }
   }
   return { plates, leftover: round(side * 2) };
+}
+
+/** Estimated weight you could lift for N reps, from an estimated 1RM (inverse Epley). */
+export function repMax(oneRm: number, reps: number): number {
+  return reps <= 1 ? oneRm : oneRm / (1 + reps / 30);
 }
