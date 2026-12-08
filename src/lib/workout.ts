@@ -164,10 +164,29 @@ export async function finishWorkout(workoutId: string) {
   await takeSnapshot('Workout finished').catch(() => {});
 }
 
+/**
+ * A set counts as performed if it's ticked, or if reps (and weight, unless it's a bodyweight
+ * exercise) are filled in. Ticking and the rest timer are optional.
+ */
+export function isLogged(s: Pick<WorkoutSet, 'done' | 'weight' | 'reps'>, bodyweight = false) {
+  return s.done || (s.reps != null && s.reps > 0 && (s.weight != null || bodyweight));
+}
+
+/** Ids of the bodyweight exercises among the given ones. */
+export async function bodyweightIds(exerciseIds: string[]) {
+  const exercises = await db.exercises.bulkGet(exerciseIds);
+  return new Set(exercises.filter((e) => e?.equipment === 'Bodyweight').map((e) => e!.id));
+}
+
 async function finishWorkoutInner(workoutId: string) {
+  const sets = await db.sets.where('workoutId').equals(workoutId).toArray();
+  const bw = await bodyweightIds([...new Set(sets.map((s) => s.exerciseId))]);
   await db.transaction('rw', db.workouts, db.sets, async () => {
-    // Drop sets that were never completed so history stays clean.
-    await db.sets.where('workoutId').equals(workoutId).filter((s) => !s.done).delete();
+    // Filled-in sets count as done; empty ones are dropped so history stays clean.
+    const logged = sets.filter((s) => isLogged(s, bw.has(s.exerciseId)));
+    const keep = new Set(logged.map((s) => s.id));
+    await db.sets.bulkDelete(sets.filter((s) => !keep.has(s.id)).map((s) => s.id));
+    await Promise.all(logged.filter((s) => !s.done).map((s) => db.sets.update(s.id, { done: true })));
     const remaining = await db.sets.where('workoutId').equals(workoutId).toArray();
     const used = new Set(remaining.map((s) => s.exerciseId));
     const w = await db.workouts.get(workoutId);

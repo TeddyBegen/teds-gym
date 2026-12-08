@@ -76,6 +76,21 @@ describe('workouts', () => {
     expect(await db.sets.where('workoutId').equals(wid).count()).toBe(1);
   });
 
+  it('filled-in sets count as done without ticking them', async () => {
+    const wid = await startWorkout();
+    await addExerciseToWorkout(wid, bench);
+    const [a, b] = await db.sets.where('workoutId').equals(wid).sortBy('order');
+    await db.sets.update(a.id, { weight: 100, reps: 5 });
+    await db.sets.update(b.id, { weight: 100, reps: 4 });
+    await finishWorkout(wid);
+    const saved = await db.sets.where('workoutId').equals(wid).sortBy('order');
+    expect(saved.map((s) => [s.weight, s.reps, s.done])).toEqual([
+      [100, 5, true],
+      [100, 4, true],
+    ]);
+    expect((await db.workouts.get(wid))?.exerciseIds).toEqual([bench]);
+  });
+
   it('summarises bests and latest top sets', async () => {
     await logWorkout(bench, [[80, 5]]);
     await logWorkout(bench, [[85, 3], [75, 8]]);

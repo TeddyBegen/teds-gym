@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Workout } from '../lib/db';
-import { addExerciseToWorkout, deleteWorkout, finishWorkout, startWorkout } from '../lib/workout';
+import { addExerciseToWorkout, bodyweightIds, deleteWorkout, finishWorkout, isLogged, startWorkout } from '../lib/workout';
 import { defaultWorkoutName, formatDate, formatDuration, formatDurationShort } from '../lib/format';
 import { WorkoutEditor } from '../components/WorkoutEditor';
 import { NextWorkoutCard } from '../components/NextWorkoutCard';
@@ -41,11 +41,11 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
   const allDone = sets.length > 0 && done.length === sets.length;
 
   async function finish() {
-    if (!done.length) {
-      if (confirm('No sets completed. Discard this workout?')) await deleteWorkout(workout.id);
+    const bw = await bodyweightIds(workout.exerciseIds);
+    if (!sets.some((s) => isLogged(s, bw.has(s.exerciseId)))) {
+      if (confirm('Nothing logged yet. Discard this workout?')) await deleteWorkout(workout.id);
       return;
     }
-    if (!confirm('Finish workout? Unchecked sets will be removed.')) return;
     await finishWorkout(workout.id);
     navigate(`/history/${workout.id}?celebrate=1`);
   }
