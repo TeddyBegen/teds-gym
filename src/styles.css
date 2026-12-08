@@ -304,6 +304,7 @@ section.card > .seg, section.card > .yt-results, section.card > .btn { margin-to
 .set-menu-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .rpe-help { margin: -4px 0 0; }
 .set-note { padding: 8px 10px !important; background: var(--surface) !important; }
+.warmup-bar { display: flex; justify-content: flex-start; margin-bottom: 6px; }
 .ex-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .plates-line { display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; flex-wrap: wrap; }
 .plates { display: inline-flex; gap: 4px; }

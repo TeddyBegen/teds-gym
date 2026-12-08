@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Exercise, type Workout, type WorkoutSet } from '../lib/db';
 import { exerciseHistory, type ExerciseSession } from '../lib/stats';
-import { addExerciseToWorkout, addSet, moveExercise, removeExerciseFromWorkout, setExerciseVariant } from '../lib/workout';
+import { addExerciseToWorkout, addSet, addWarmupSet, moveExercise, removeExerciseFromWorkout, setExerciseVariant } from '../lib/workout';
 import { defaultDims, pickHistory, variantKey, variantLabel, variantOf } from '../lib/variations';
 import { VariantPicker, VariationToggles } from './VariantPicker';
 import { fmtNum, relativeDays } from '../lib/format';
@@ -322,6 +322,11 @@ function ExerciseBlock({
         />
       )}
 
+      <div className="warmup-bar">
+        <button className="chip" onClick={() => addWarmupSet(workout.id, exercise.id)}>
+          <Icon name="plus" size={14} /> Warm-up set
+        </button>
+      </div>
       <div className="sets">
         <div className="set-row set-head">
           <span>Set</span>
@@ -335,7 +340,7 @@ function ExerciseBlock({
             key={s.id}
             set={s}
             label={s.warmup ? 'W' : String(sets.slice(0, i + 1).filter((x) => !x.warmup).length)}
-            prev={prevSets[i]}
+            prev={prevSets.filter((x) => !!x.warmup === !!s.warmup)[sets.slice(0, i).filter((x) => !!x.warmup === !!s.warmup).length]}
             pr={prs.get(s.id)}
             unit={unit}
             bar={bar}

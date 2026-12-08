@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../db';
-import { addExerciseToWorkout, addSet, finishWorkout, startWorkout } from '../workout';
+import { addExerciseToWorkout, addSet, addWarmupSet, finishWorkout, startWorkout } from '../workout';
 import { e1rm, exerciseHistory, lastSession, latestTopSets, summarize } from '../stats';
 import { parseVideo, youtubeId, instagramId } from '../video';
 
@@ -34,6 +34,19 @@ describe('workouts', () => {
     const a = await startWorkout();
     const b = await startWorkout();
     expect(a).toBe(b);
+  });
+
+  it('a first-time exercise starts with 3 working sets; warm-ups go on top', async () => {
+    const wid = await startWorkout();
+    await addExerciseToWorkout(wid, bench);
+    let sets = await db.sets.where('workoutId').equals(wid).sortBy('order');
+    expect(sets.map((s) => !!s.warmup)).toEqual([false, false, false]);
+
+    await db.sets.update(sets[0].id, { weight: 100, reps: 5 });
+    await addWarmupSet(wid, bench);
+    sets = await db.sets.where('workoutId').equals(wid).sortBy('order');
+    expect(sets.map((s) => !!s.warmup)).toEqual([true, false, false, false]);
+    expect([sets[0].weight, sets[0].reps]).toEqual([50, 5]);
   });
 
   it('prefills sets from last session with progressive overload applied', async () => {

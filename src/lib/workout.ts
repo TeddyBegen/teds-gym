@@ -1,7 +1,7 @@
 import { db, uid, type Exercise, type Workout, type WorkoutSet } from './db';
 import { exerciseHistory, type ExerciseSession } from './stats';
 import { cleanVariant, pickHistory, variantOf, type Variant } from './variations';
-import { applySuggestion, suggestNext } from './progression';
+import { applySuggestion, defaultIncrement, suggestNext } from './progression';
 
 export async function getActiveWorkout() {
   const all = await db.workouts.orderBy('startedAt').reverse().limit(20).toArray();
@@ -72,7 +72,8 @@ async function priorHistory(workout: Workout, exerciseId: string) {
 async function buildSets(workout: Workout, exercise: Exercise, history: ExerciseSession[]): Promise<WorkoutSet[]> {
   const prev = history[0];
   const unit = ((await db.settings.get('unit'))?.value as 'kg' | 'lb' | undefined) ?? 'kg';
-  const base = (prev?.sets.length ? prev.sets : [{ weight: null, reps: null, warmup: false }]).map((s, i) => ({
+  const blank = { weight: null, reps: null, warmup: false };
+  const base = (prev?.sets.length ? prev.sets : [blank, blank, blank]).map((s, i) => ({
     id: uid(),
     workoutId: workout.id,
     exerciseId: exercise.id,
@@ -126,6 +127,32 @@ export async function addSet(workoutId: string, exerciseId: string) {
     order: (last?.order ?? -1) + 1,
     weight: last?.weight ?? null,
     reps: last?.reps ?? null,
+    done: false,
+    performedAt: w.startedAt,
+  });
+}
+
+/**
+ * Inserts a warm-up set before all other sets, at roughly half the first working set's weight
+ * (rounded to the exercise's increment).
+ */
+export async function addWarmupSet(workoutId: string, exerciseId: string) {
+  const w = await db.workouts.get(workoutId);
+  const exercise = await db.exercises.get(exerciseId);
+  if (!w || !exercise) return;
+  const sets = await db.sets.where('[workoutId+exerciseId]').equals([workoutId, exerciseId]).sortBy('order');
+  const working = sets.find((s) => !s.warmup);
+  const unit = ((await db.settings.get('unit'))?.value as 'kg' | 'lb' | undefined) ?? 'kg';
+  const inc = exercise.increment ?? defaultIncrement(exercise.equipment, unit);
+  const weight = working?.weight ? Math.max(0, Math.round(working.weight / 2 / inc) * inc) : null;
+  await db.sets.add({
+    id: uid(),
+    workoutId,
+    exerciseId,
+    order: (sets[0]?.order ?? 0) - 1,
+    weight,
+    reps: working?.reps ?? null,
+    warmup: true,
     done: false,
     performedAt: w.startedAt,
   });
