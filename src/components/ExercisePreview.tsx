@@ -16,6 +16,7 @@ import { useSettings } from '../lib/settings';
 import { Sheet } from './Sheet';
 import { Icon } from './Icon';
 import { VideoEmbed } from './VideoPanel';
+import { Seg } from './Seg';
 
 export interface Candidate {
   name: string;
@@ -105,7 +106,7 @@ export function ExercisePreview({
 
       {youtubeApiKey ? (
         <>
-          <div className="seg">
+          <Seg>
             <button className={mode === 'shorts' ? 'on' : ''} onClick={() => {
                 setSelected(null);
                 setMode('shorts');
@@ -118,7 +119,7 @@ export function ExercisePreview({
               }}>
               Explained
             </button>
-          </div>
+          </Seg>
           {results && results.length > 0 && (
             <div className="thumb-strip">
               {results.map((r) => {

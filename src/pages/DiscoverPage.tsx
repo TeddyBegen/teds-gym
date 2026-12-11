@@ -9,6 +9,7 @@ import { toggleFavorite, upsertExercise } from '../lib/exercises';
 import { useSettings } from '../lib/settings';
 import { Icon } from '../components/Icon';
 import { ExercisePreview, type Candidate } from '../components/ExercisePreview';
+import { Seg } from '../components/Seg';
 
 export default function DiscoverPage() {
   const [params, setParams] = useSearchParams();
@@ -86,7 +87,7 @@ export default function DiscoverPage() {
           </h2>
           {youtubeApiKey ? (
             <>
-              <div className="seg">
+              <Seg>
                 {(
                   [
                     ['shorts', 'Quick demos'],
@@ -104,7 +105,7 @@ export default function DiscoverPage() {
                     {label}
                   </button>
                 ))}
-              </div>
+              </Seg>
               {videoQuery !== trimmed && (
                 <button className="btn btn-block" onClick={() => searchVideos()} disabled={loading}>
                   <Icon name="search" /> Search videos

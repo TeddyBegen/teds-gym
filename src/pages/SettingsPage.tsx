@@ -20,6 +20,7 @@ import { searchYouTubeShorts } from '../lib/video';
 import { DEFAULT_BAR } from '../lib/progression';
 import { NumInput } from '../components/NumInput';
 import { generateDemoData } from '../lib/demo';
+import { Seg } from '../components/Seg';
 
 const themeLabel = (key: string) => THEMES.find((t) => t.key === key)?.label ?? key;
 
@@ -144,13 +145,13 @@ export default function SettingsPage() {
         </label>
         <label>
           Weight unit
-          <div className="seg">
+          <Seg>
             {(['kg', 'lb'] as const).map((u) => (
               <button key={u} className={s.unit === u ? 'on' : ''} onClick={() => setSetting('unit', u)}>
                 {u}
               </button>
             ))}
-          </div>
+          </Seg>
         </label>
         <label>
           Barbell weight (plate calculator)
@@ -173,13 +174,13 @@ export default function SettingsPage() {
         </label>
         <label>
           Fun animations
-          <div className="seg">
+          <Seg>
             {[true, false].map((on) => (
               <button key={String(on)} className={s.animations === on ? 'on' : ''} onClick={() => setSetting('animations', on)}>
                 {on ? 'On 🎉' : 'Off'}
               </button>
             ))}
-          </div>
+          </Seg>
         </label>
       </section>
 
@@ -294,7 +295,7 @@ export default function SettingsPage() {
         </details>
         <label>
           Remind me to back up
-          <div className="seg">
+          <Seg>
             {(
               [
                 ['workout', 'After workouts'],
@@ -306,7 +307,7 @@ export default function SettingsPage() {
                 {label}
               </button>
             ))}
-          </div>
+          </Seg>
         </label>
         <input
           ref={fileRef}

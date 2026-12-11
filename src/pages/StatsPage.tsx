@@ -23,6 +23,7 @@ import { Icon } from '../components/Icon';
 import { latestReport, usualWeek } from '../lib/report';
 import { startOfWeek as weekStartOf } from '../lib/analytics';
 import { variantLabel } from '../lib/variations';
+import { Seg } from '../components/Seg';
 
 const DAY = 86400000;
 const STATUS: Record<TrendStatus, { label: string; cls: string }> = {
@@ -108,13 +109,13 @@ export default function StatsPage() {
       <section className="card">
         <div className="card-head">
           <h2 className="section-title flush">Muscle balance</h2>
-          <div className="seg mini">
+          <Seg className="mini">
             {(['week', 28] as const).map((r) => (
               <button key={r} className={range === r ? 'on' : ''} onClick={() => setRange(r)}>
                 {r === 'week' ? 'This week' : 'Month'}
               </button>
             ))}
-          </div>
+          </Seg>
         </div>
         <p className="muted small">
           {usual
@@ -166,13 +167,13 @@ export default function StatsPage() {
       <section className="card">
         <div className="card-head">
           <h2 className="section-title flush">Last 12 weeks</h2>
-          <div className="seg mini">
+          <Seg className="mini">
             {(['workouts', 'sets', 'volume'] as const).map((k) => (
               <button key={k} className={metric === k ? 'on' : ''} onClick={() => setMetric(k)}>
                 {k[0].toUpperCase() + k.slice(1)}
               </button>
             ))}
-          </div>
+          </Seg>
         </div>
         <WeeklyBars values={weeks.map((w) => ({ t: w.weekStart, v: metric === 'volume' ? w.volume : w[metric] }))} unit={metric === 'volume' ? unit : ''} />
       </section>

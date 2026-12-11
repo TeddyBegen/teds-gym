@@ -163,9 +163,17 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 textarea { min-height: 72px; resize: vertical; }
 .inline-form { display: flex; gap: 8px; }
 .inline-form input { flex: 1; min-width: 0; }
-.seg { display: flex; background: var(--surface-2); border-radius: 999px; padding: 3px; }
-.seg button { flex: 1; border: none; background: none; height: 36px; border-radius: 999px; color: var(--muted); font-weight: 600; transition: background-color 0.25s var(--press), color 0.2s; }
-.seg button.on { background: var(--seg-thumb); color: var(--text); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.04); }
+.seg { position: relative; display: flex; background: var(--surface-2); border-radius: 999px; padding: 3px; }
+.seg button { position: relative; flex: 1; border: none; background: none; height: 36px; border-radius: 999px; color: var(--muted); font-weight: 600; transition: color 0.2s; }
+.seg button.on { color: var(--text); }
+/* Sliding thumb, placed by components/Seg.tsx (--x, --w = the "on" button's box). */
+.seg::before {
+  content: ''; position: absolute; top: 3px; bottom: 3px; left: 0; width: var(--w); transform: translateX(var(--x));
+  border-radius: 999px; background: var(--seg-thumb); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+  opacity: 0;
+}
+.seg.has-on::before { opacity: 1; }
+.seg.ready::before { transition: transform 0.45s var(--spring), width 0.45s var(--spring); }
 
 /* KPIs */
 .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
