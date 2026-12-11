@@ -153,7 +153,8 @@ function ExerciseBlock({
     return s.weight === p.weight && s.reps === p.reps;
   });
 
-  const prs = history ? findPRs(history.flatMap((h) => h.sets), sets) : new Map<string, PRKind[]>();
+  // Each variation keeps its own records: the first wide-grip session isn't a PR over close-grip ones.
+  const prs = history && picked?.exact ? findPRs(history.flatMap((h) => h.sets), sets) : new Map<string, PRKind[]>();
 
   // Announce records as they happen (not the ones already there when the screen opened).
   // Switching variation changes what counts as a record, so re-baseline instead of celebrating.
@@ -204,7 +205,7 @@ function ExerciseBlock({
     <section className={`card ex-block ${complete ? 'complete' : ''} ${justCompleted ? 'just-completed' : ''}`}>
       <header className="ex-head">
         <div className="ex-title">
-          <Link to={`/exercises/${exercise.id}`}>{exercise.name}</Link>
+          <Link to={`/exercises/${exercise.id}${vKey ? `?v=${encodeURIComponent(vKey)}` : ''}`}>{exercise.name}</Link>
           {complete && (
             <span className="ex-done-badge" aria-label="All sets done">
               <Icon name="check" size={12} />

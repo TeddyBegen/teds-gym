@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../lib/db';
 import { e1rm, exerciseHistory, summarize, topSet } from '../lib/stats';
@@ -11,7 +11,18 @@ import { ExerciseForm } from '../components/ExerciseForm';
 import { ProgressChart, type Point } from '../components/ProgressChart';
 import { toggleFavorite } from '../lib/exercises';
 import { headsForExercise, HEAD_BY_KEY } from '../lib/anatomy';
-import { pickHistory, variantKey, variantLabel, variantOf, variantsUsed } from '../lib/variations';
+import {
+  cleanVariant,
+  DIMENSIONS,
+  matchesFilter,
+  parseVariantKey,
+  pickHistory,
+  variantKey,
+  variantLabel,
+  variantOf,
+  variantsUsed,
+  type Variant,
+} from '../lib/variations';
 import { isStalled, repMax, suggestNext, DEFAULT_REP_MAX, DEFAULT_REP_MIN, defaultIncrement } from '../lib/progression';
 
 type Metric = 'weight' | 'e1rm' | 'volume';
@@ -22,7 +33,8 @@ export default function ExerciseDetailPage() {
   const { unit } = useSettings();
   const [editing, setEditing] = useState(false);
   const [metric, setMetric] = useState<Metric>('weight');
-  const [vFilter, setVFilter] = useState<string | null>(null);
+  const [params] = useSearchParams();
+  const [filter, setFilter] = useState<Variant>(() => parseVariantKey(params.get('v') ?? ''));
   const exercise = useLiveQuery(async () => (await db.exercises.get(id!)) ?? null, [id]);
   const history = useLiveQuery(() => exerciseHistory(id!), [id]);
 
@@ -30,10 +42,21 @@ export default function ExerciseDetailPage() {
   if (exercise === null) return <div className="page muted">Exercise not found.</div>;
   const allFinished = (history ?? []).filter((h) => h.workout.endedAt);
   const used = variantsUsed(allFinished, exercise.id);
-  const filter = used.some((u) => u.key === vFilter) ? vFilter : null;
-  const finished = filter == null ? allFinished : allFinished.filter((h) => variantKey(variantOf(h.workout, exercise.id)) === filter);
+  // Per-dimension filter options: every value of each dimension you've actually used.
+  const dimValues = DIMENSIONS.map((d) => {
+    const counts = new Map<string, number>();
+    for (const h of allFinished) {
+      const val = variantOf(h.workout, exercise.id)[d.key];
+      if (val) counts.set(val, (counts.get(val) ?? 0) + 1);
+    }
+    return { dim: d, values: [...counts].sort((a, b) => b[1] - a[1]) };
+  }).filter((d) => d.values.length > 1 || (d.values.length === 1 && d.values[0][1] < allFinished.length));
+  const active = cleanVariant(filter);
+  const filtered = Object.keys(active).length > 0;
+  const finished = filtered ? allFinished.filter((h) => matchesFilter(variantOf(h.workout, exercise.id), active)) : allFinished;
   const sum = summarize(finished);
   const tagOf = (h: (typeof finished)[number]) => (used.length > 1 ? variantLabel(variantOf(h.workout, exercise.id)) : '');
+  const toggle = (key: string, value: string) => setFilter((f) => ({ ...f, [key]: f[key] === value ? '' : value }));
 
   const points: Point[] = [...finished].reverse().flatMap((h) => {
     const working = h.sets.filter((s) => !s.warmup && s.weight != null && s.reps != null);
@@ -106,16 +129,57 @@ export default function ExerciseDetailPage() {
       {exercise.notes && <p className="notes-view">{exercise.notes}</p>}
 
       {used.length > 1 && (
-        <div className="chips scroll-x var-filter" role="group" aria-label="Filter by variation">
-          <button className={`chip ${filter == null ? 'on' : ''}`} onClick={() => setVFilter(null)}>
-            All variations
-          </button>
-          {used.map((u) => (
-            <button key={u.key} className={`chip ${filter === u.key ? 'on' : ''}`} onClick={() => setVFilter(u.key)}>
-              {variantLabel(u.variant) || 'No variation set'} <span className="chip-sub">{u.count}</span>
-            </button>
-          ))}
-        </div>
+        <section className="card">
+          <div className="card-head">
+            <h2 className="section-title flush">All forms</h2>
+            {filtered && (
+              <button className="chip" onClick={() => setFilter({})}>
+                Show all
+              </button>
+            )}
+          </div>
+          <table className="forms-table">
+            <tbody>
+              {used.map((u) => {
+                const s = summarize(allFinished.filter((h) => variantKey(variantOf(h.workout, exercise.id)) === u.key));
+                return (
+                  <tr key={u.key}>
+                    <td>
+                      <button onClick={() => setFilter(u.variant)}>{variantLabel(u.variant) || 'No variation set'}</button>
+                    </td>
+                    <td className="num muted">{u.count}×</td>
+                    <td className="num">
+                      {s?.bestWeight ? `${fmtNum(s.bestWeight.weight)} × ${fmtNum(s.bestWeight.reps)}` : '–'}
+                    </td>
+                    <td className="num muted">{s?.bestE1rm ? `~${Math.round(s.bestE1rm.value)} 1RM` : ''}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {dimValues.length > 0 && (
+            <div className="var-filters" role="group" aria-label="Filter by variation">
+              {dimValues.map(({ dim, values }) => (
+                <div key={dim.key} className="chips scroll-x">
+                  <span className="var-filter-dim">{dim.label}</span>
+                  <button className={`chip ${!active[dim.key] ? 'on' : ''}`} onClick={() => setFilter((f) => ({ ...f, [dim.key]: '' }))}>
+                    All
+                  </button>
+                  {values.map(([val, count]) => (
+                    <button key={val} className={`chip ${active[dim.key] === val ? 'on' : ''}`} onClick={() => toggle(dim.key, val)}>
+                      {val} <span className="chip-sub">{count}</span>
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
+          <p className="muted small flush-p">
+            {filtered
+              ? `Stats below: ${variantLabel(active)} only (${finished.length} sessions).`
+              : 'Stats below combine every form. Each form keeps its own records and targets during workouts.'}
+          </p>
+        </section>
       )}
 
       {sum ? (

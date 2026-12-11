@@ -68,6 +68,27 @@ describe('analytics', () => {
     expect(prs[0].date).toBeGreaterThan(prs[prs.length - 1].date);
   });
 
+  it('tracks each variation as its own lift', () => {
+    const pd = ex('Lat Pulldown', 'Back', 'Cable');
+    const d = build(
+      [
+        { daysAgo: 3, items: [['Lat Pulldown', 3, 50, 10]] },
+        { daysAgo: 2, items: [['Lat Pulldown', 3, 60, 10]] },
+        { daysAgo: 1, items: [['Lat Pulldown', 3, 55, 10]] },
+      ],
+      [pd],
+    );
+    const [w3, w2, w1] = d.workouts;
+    w3.exerciseVariants = { [pd.id]: { width: 'Wide' } };
+    w2.exerciseVariants = { [pd.id]: { width: 'Close' } };
+    w1.exerciseVariants = { [pd.id]: { width: 'Wide' } };
+    const trends = exerciseTrends(d, NOW);
+    expect(trends.map((t) => t.label).sort()).toEqual(['Lat Pulldown · Close', 'Lat Pulldown · Wide']);
+    // 55 wide beats the earlier 50 wide, even though a 60 close-grip session sits in between.
+    const prs = prTimeline(d);
+    expect(prs.map((p) => [p.label, p.set.weight])).toEqual([['Lat Pulldown · Wide', 55]]);
+  });
+
   it('suggests the most neglected muscles with real exercises, avoiding recently trained ones', () => {
     const s = suggestNextWorkout(data, NOW);
     expect(s.muscles).not.toContain('Chest');

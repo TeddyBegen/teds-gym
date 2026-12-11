@@ -4,6 +4,7 @@ import { db } from '../lib/db';
 import { defaultWorkoutName, formatDate, formatDurationShort } from '../lib/format';
 import { volume } from '../lib/stats';
 import { useSettings } from '../lib/settings';
+import { variantLabel, variantOf } from '../lib/variations';
 
 export default function HistoryPage() {
   const { unit } = useSettings();
@@ -54,6 +55,7 @@ export default function HistoryPage() {
                           <li key={id}>
                             <span>
                               {es.length} × {data.names.get(id) ?? 'Deleted exercise'}
+                              {variantLabel(variantOf(w, id)) && <span className="var-tag inline">{variantLabel(variantOf(w, id))}</span>}
                             </span>
                             <span className="muted">
                               {es

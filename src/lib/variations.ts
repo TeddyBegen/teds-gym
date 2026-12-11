@@ -32,51 +32,65 @@ export const DIM_BY_KEY = new Map(DIMENSIONS.map((d) => [d.key, d]));
 
 const has = (name: string, re: RegExp) => re.test(name.toLowerCase());
 
-/** Which variation pickers an exercise shows when the user hasn't chosen: guessed from equipment and name. */
-export function defaultDims(ex: Pick<Exercise, 'name' | 'equipment' | 'muscle'>): string[] {
+type ExLike = Pick<Exercise, 'name' | 'equipment' | 'muscle'>;
+
+const isLegs = (ex: ExLike) =>
+  ['Legs', 'Glutes'].includes(ex.muscle) ||
+  has(ex.name, /squat|leg press|lunge|step-up|calf|hip thrust|glute|leg curl|leg extension|hamstring|adduct|abduct|nordic/);
+const isDeadliftish = (n: string) => has(n, /deadlift|rdl|rack pull|shrug|clean|snatch|farmer/);
+
+/**
+ * Which variation pickers an exercise shows when the user hasn't chosen: guessed from equipment and
+ * name. Only the ones that actually change the lift (width on a lat pulldown, attachment on a cable
+ * pushdown) are suggested; the rest can still be switched on per exercise.
+ */
+export function defaultDims(ex: ExLike): string[] {
   const n = ex.name;
-  const legsLift = has(n, /squat|leg press|deadlift|rdl|good morning|hip thrust|glute bridge|calf/);
+  const legs = isLegs(ex);
   const pull = has(n, /pull-?up|chin|pulldown|row|pullover/);
-  const press = has(n, /bench|press|fly|crossover|push-?up|dip/);
   // Bench angle only for free-weight bench work whose name doesn't already fix the angle.
-  const benchy = has(n, /bench press|fly|dumbbell press|skull|chest-supported/) && !has(n, /incline|decline|smith|close-grip/);
+  const benchy = has(n, /bench press|fly|dumbbell press|chest press/) && !has(n, /incline|decline|smith|close-grip|machine/);
+  const fixedGrip = has(n, /close-grip|wide-grip|neutral-grip|reverse|hammer|chin-up/);
   const out = new Set<string>();
 
   switch (ex.equipment) {
     case 'Cable':
-      out.add('attachment').add('grip');
-      if (has(n, /fly|crossover|raise|kickback|woodchop|curl|extension|pallof|face pull/)) out.add('height');
-      if (has(n, /row|raise|curl|kickback|extension|fly|crossover|pushdown|woodchop|pallof/)) out.add('side');
+      if (!has(n, /fly|crossover/)) out.add('attachment');
+      if (has(n, /pulldown|row/)) out.add('grip').add('width');
+      if (has(n, /fly|crossover|raise|kickback|woodchop|pallof/)) out.add('height');
+      if (has(n, /row|raise|curl|kickback|extension|pushdown/) && !has(n, /pulldown/)) out.add('side');
       break;
     case 'Barbell':
-      if (has(n, /squat|lunge|hip thrust|glute bridge|calf|good morning/)) out.add('stance');
-      else if (has(n, /deadlift|rdl|rack pull/)) out.add('stance').add('grip');
-      else out.add('grip').add('width');
+      if (isDeadliftish(n)) out.add('stance').add('grip');
+      else if (legs || has(n, /good morning/)) out.add('stance');
+      else if (has(n, /row/)) out.add('grip').add('width');
+      else if (has(n, /curl/)) out.add('grip');
+      else if (has(n, /bench|press/)) out.add('width');
       break;
     case 'Dumbbell':
-      if (legsLift || has(n, /lunge|step-up|split squat/)) out.add('stance');
-      else out.add('grip');
-      if (has(n, /row|curl|raise|press|extension|kickback|fly/) && !legsLift) out.add('side');
+      if (legs) out.add('stance');
+      else {
+        if (has(n, /curl|press|row/) && !has(n, /hammer|arnold/)) out.add('grip');
+        if (has(n, /row|curl|raise|extension|kickback/)) out.add('side');
+      }
       break;
     case 'Machine':
-      if (legsLift || has(n, /leg|hack|pendulum|belt|adduct|abduct/)) out.add('stance');
-      else out.add('grip').add('width');
-      if (has(n, /row|press|curl|extension|kickback|leg/)) out.add('side');
+      if (has(n, /leg press|hack|pendulum|calf|squat/)) out.add('stance');
+      else if (pull) out.add('grip').add('width');
+      if (has(n, /row|leg press|leg curl|leg extension/)) out.add('side');
       break;
     case 'Bodyweight':
       if (pull) out.add('grip').add('width');
       else if (has(n, /push-?up/)) out.add('width');
-      else if (has(n, /squat|lunge|nordic|calf|tibialis/)) out.add('stance');
+      else if (has(n, /squat|lunge|calf/)) out.add('stance').add('side');
       break;
     case 'Kettlebell':
-    case 'Band':
-      out.add('grip').add('side');
+      if (has(n, /swing|row|press|snatch|clean/)) out.add('side');
       break;
-    default:
-      if (pull || press) out.add('grip');
   }
+  if (fixedGrip) out.delete('grip');
   if (benchy && (ex.equipment === 'Barbell' || ex.equipment === 'Dumbbell')) out.add('angle');
-  if (has(n, /curl|extension|raise|shoulder press|overhead press|arnold/) && ex.equipment !== 'Machine') out.add('position');
+  if (has(n, /curl|extension|raise|shoulder press|overhead press|arnold/) && !legs && ex.equipment !== 'Machine') out.add('position');
   return DIMENSIONS.map((d) => d.key).filter((k) => out.has(k));
 }
 
@@ -84,10 +98,58 @@ export function dimsFor(ex: Exercise): string[] {
   return ex.variationDims ?? defaultDims(ex);
 }
 
+/** The built-in options that make sense for this exercise (no hook grip on a bench press). */
+export function sensibleOptions(ex: ExLike, key: string): string[] {
+  const n = ex.name;
+  const legs = isLegs(ex);
+  const all = DIM_BY_KEY.get(key)?.options ?? [];
+  const drop = new Set<string>();
+  switch (key) {
+    case 'grip':
+      if (!isDeadliftish(n)) drop.add('Hook').add('Mixed');
+      if (has(n, /bench|press|dip|push/)) drop.add('Underhand');
+      if (has(n, /curl/)) drop.add('Mixed');
+      break;
+    case 'side':
+      if (legs) drop.add('Single-arm');
+      else drop.add('Single-leg');
+      if (ex.equipment === 'Barbell') drop.add('Single-arm').add('Alternating');
+      break;
+    case 'stance':
+      if (!has(n, /deadlift|squat/)) drop.add('Sumo');
+      if (has(n, /leg press|hack|calf/)) drop.add('Staggered');
+      break;
+    case 'attachment':
+      if (has(n, /pulldown|pull-?down|row/)) drop.add('Ankle strap');
+      if (has(n, /curl|pushdown|extension|raise|kickback|face pull/)) drop.add('Wide lat bar').add('MAG grip');
+      if (!has(n, /kickback|raise|abduct|adduct|leg|glute/)) drop.add('Ankle strap');
+      break;
+    case 'position':
+      if (!has(n, /extension|skull|curl/)) drop.add('Lying');
+      break;
+  }
+  return all.filter((o) => !drop.has(o));
+}
+
 export function optionsFor(ex: Exercise, key: string): string[] {
-  const base = DIM_BY_KEY.get(key)?.options ?? [];
+  const base = sensibleOptions(ex, key);
   const custom = ex.customVariants?.[key] ?? [];
   return [...base, ...custom.filter((c) => !base.includes(c))];
+}
+
+/** True if every value set in `filter` matches `v` ({width: 'Wide'} matches {width: 'Wide', grip: 'Overhand'}). */
+export function matchesFilter(v: Variant | undefined, filter: Variant): boolean {
+  const c = cleanVariant(v);
+  return Object.entries(cleanVariant(filter)).every(([k, val]) => c[k] === val);
+}
+
+export function parseVariantKey(key: string): Variant {
+  const out: Variant = {};
+  for (const part of key.split('|')) {
+    const i = part.indexOf('=');
+    if (i > 0) out[part.slice(0, i)] = part.slice(i + 1);
+  }
+  return out;
 }
 
 /** Drops empty values so {} and {grip: ''} compare equal. */

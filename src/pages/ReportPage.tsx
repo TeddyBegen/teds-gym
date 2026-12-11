@@ -88,7 +88,7 @@ export default function ReportPage() {
                 🏆 {report.prs.length} PR{report.prs.length > 1 ? 's' : ''}:{' '}
                 {report.prs
                   .slice(0, 6)
-                  .map((p) => `${p.exercise.name} ${fmtNum(p.set.weight)}×${fmtNum(p.set.reps)} (${PR_LABEL[p.kinds[0]].toLowerCase()})`)
+                  .map((p) => `${p.label}${fmtNum(p.set.weight)}×${fmtNum(p.set.reps)} (${PR_LABEL[p.kinds[0]].toLowerCase()})`)
                   .join(', ')}
               </p>
             )}

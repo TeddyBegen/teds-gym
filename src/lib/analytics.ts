@@ -2,6 +2,7 @@ import type { Exercise, Workout, WorkoutSet } from './db';
 import { CATALOG, type CatalogExercise } from './catalog';
 import { e1rm } from './stats';
 import { findPRs, isStalled, sessionBest, type PRKind } from './progression';
+import { cleanVariant, variantKey, variantLabel, type Variant } from './variations';
 
 const DAY = 86400000;
 
@@ -120,6 +121,11 @@ export type TrendStatus = 'progressing' | 'stalled' | 'declining' | 'steady' | '
 
 export interface ExerciseTrend {
   exercise: Exercise;
+  /** The variation (grip, width…) this trend is for; each variation is tracked as its own lift. */
+  variant: Variant;
+  variantKey: string;
+  /** "Lat Pulldown · Wide" */
+  label: string;
   sessions: number;
   lastDate: number;
   bestE1rm: number;
@@ -148,12 +154,34 @@ function sessionsByExercise(data: Data): Map<string, { date: number; sets: Worko
   return out;
 }
 
+/** Sessions per exercise, split by variation: each grip/width/attachment combo is its own lift. */
+function sessionsByVariant(data: Data) {
+  const variants = new Map(data.workouts.map((w) => [w.id, w.exerciseVariants]));
+  const byEx = new Map(data.exercises.map((e) => [e.id, e]));
+  const out: { exercise: Exercise; variant: Variant; variantKey: string; label: string; list: { date: number; sets: WorkoutSet[] }[] }[] = [];
+  for (const [id, list] of sessionsByExercise(data)) {
+    const exercise = byEx.get(id);
+    if (!exercise) continue;
+    const groups = new Map<string, { variant: Variant; list: typeof list }>();
+    for (const sess of list) {
+      const variant = cleanVariant(variants.get(sess.sets[0].workoutId)?.[id]);
+      const k = variantKey(variant);
+      const g = groups.get(k) ?? { variant, list: [] };
+      g.list.push(sess);
+      groups.set(k, g);
+    }
+    for (const [k, g] of groups) {
+      const v = variantLabel(g.variant);
+      out.push({ exercise, variant: g.variant, variantKey: k, label: v ? `${exercise.name} · ${v}` : exercise.name, list: g.list });
+    }
+  }
+  return out;
+}
+
 export function exerciseTrends(data: Data, now = Date.now()): ExerciseTrend[] {
-  const sessions = sessionsByExercise(data);
   const out: ExerciseTrend[] = [];
-  for (const ex of data.exercises) {
-    const list = sessions.get(ex.id);
-    if (!list?.length) continue;
+  for (const { exercise: ex, variant, variantKey: vk, label, list } of sessionsByVariant(data)) {
+    if (!list.length) continue;
     const bests = list.map((l) => ({ date: l.date, best: sessionBest(l.sets)?.e1rm ?? 0 }));
     if (bests.every((b) => b.best === 0)) continue;
     const bestE1rm = Math.max(...bests.map((b) => b.best));
@@ -170,30 +198,28 @@ export function exerciseTrends(data: Data, now = Date.now()): ExerciseTrend[] {
       else if (older && Math.max(...last3) < older * 0.95) status = 'declining';
       else status = bests[0].best > bests[bests.length - 1].best ? 'progressing' : 'steady';
     }
-    out.push({ exercise: ex, sessions: list.length, lastDate: list[0].date, bestE1rm, currentE1rm: bests[0].best, change30, status });
+    out.push({ exercise: ex, variant, variantKey: vk, label, sessions: list.length, lastDate: list[0].date, bestE1rm, currentE1rm: bests[0].best, change30, status });
   }
   return out.sort((a, b) => b.sessions - a.sessions || b.bestE1rm - a.bestE1rm);
 }
 
 export interface PREvent {
   exercise: Exercise;
+  /** "Lat Pulldown · Wide": records are kept per variation. */
+  label: string;
   set: WorkoutSet;
   kinds: PRKind[];
   date: number;
 }
 
 export function prTimeline(data: Data): PREvent[] {
-  const sessions = sessionsByExercise(data);
-  const byId = new Map(data.exercises.map((e) => [e.id, e]));
   const out: PREvent[] = [];
-  for (const [id, list] of sessions) {
-    const ex = byId.get(id);
-    if (!ex) continue;
+  for (const { exercise: ex, label, list } of sessionsByVariant(data)) {
     const chrono = [...list].reverse();
     const prior: WorkoutSet[] = [];
     for (const sess of chrono) {
       for (const [setId, kinds] of findPRs(prior, sess.sets)) {
-        out.push({ exercise: ex, set: sess.sets.find((s) => s.id === setId)!, kinds, date: sess.date });
+        out.push({ exercise: ex, label, set: sess.sets.find((s) => s.id === setId)!, kinds, date: sess.date });
       }
       prior.push(...sess.sets);
     }
@@ -350,22 +376,22 @@ export function insights(data: Data, now = Date.now(), opts: { skipNeglected?: b
     out.push({
       tone: 'warn',
       exerciseId: stalled[0].exercise.id,
-      title: `${stalled[0].exercise.name} has stalled`,
+      title: `${stalled[0].label} has stalled`,
       detail: 'No new best in 3 sessions. The app will suggest a ~10% deload next time. Also check sleep, food and rest between sets, or try a variation.',
     });
   } else if (stalled.length > 1) {
     out.push({
       tone: 'warn',
       title: `${stalled.length} lifts have stalled`,
-      detail: `${stalled.map((t) => t.exercise.name).join(', ')}: no new best in 3 sessions. The app suggests a ~10% deload on these next time. Also check sleep, food and rest, or swap in a variation.`,
+      detail: `${stalled.map((t) => t.label).join(', ')}: no new best in 3 sessions. The app suggests a ~10% deload on these next time. Also check sleep, food and rest, or swap in a variation.`,
     });
   }
   for (const t of trends.filter((t) => t.status === 'progressing' && t.change30 != null && t.change30 > 2).slice(0, 2)) {
-    out.push({ tone: 'good', exerciseId: t.exercise.id, title: `${t.exercise.name} up ${t.change30!.toFixed(0)}%`, detail: 'Estimated 1RM vs the month before. Progressive overload is working.' });
+    out.push({ tone: 'good', exerciseId: t.exercise.id, title: `${t.label} up ${t.change30!.toFixed(0)}%`, detail: 'Estimated 1RM vs the month before. Progressive overload is working.' });
   }
 
   const recentPRs = prTimeline(data).filter((p) => p.date >= now - 7 * DAY);
-  if (recentPRs.length) out.push({ tone: 'good', title: `${recentPRs.length} PR${recentPRs.length > 1 ? 's' : ''} this week 🏆`, detail: [...new Set(recentPRs.map((p) => p.exercise.name))].slice(0, 4).join(', ') });
+  if (recentPRs.length) out.push({ tone: 'good', title: `${recentPRs.length} PR${recentPRs.length > 1 ? 's' : ''} this week 🏆`, detail: [...new Set(recentPRs.map((p) => p.label))].slice(0, 4).join(', ') });
 
   return out;
 }

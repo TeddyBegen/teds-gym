@@ -22,6 +22,7 @@ import { NextWorkoutCard } from '../components/NextWorkoutCard';
 import { Icon } from '../components/Icon';
 import { latestReport, usualWeek } from '../lib/report';
 import { startOfWeek as weekStartOf } from '../lib/analytics';
+import { variantLabel } from '../lib/variations';
 
 const DAY = 86400000;
 const STATUS: Record<TrendStatus, { label: string; cls: string }> = {
@@ -182,10 +183,16 @@ export default function StatsPage() {
           <p className="muted small">Estimated from your best set (Epley formula). Tap a lift for details.</p>
           <ul className="list trends">
             {trends.slice(0, 12).map((t) => (
-              <li key={t.exercise.id}>
-                <Link to={`/exercises/${t.exercise.id}`} className="row">
+              <li key={`${t.exercise.id}|${t.variantKey}`}>
+                <Link
+                  to={`/exercises/${t.exercise.id}${t.variantKey ? `?v=${encodeURIComponent(t.variantKey)}` : ''}`}
+                  className="row"
+                >
                   <div className="row-main">
-                    <div className="row-title">{t.exercise.name}</div>
+                    <div className="row-title">
+                      {t.exercise.name}
+                      {t.variantKey && <span className="var-tag inline">{variantLabel(t.variant)}</span>}
+                    </div>
                     <div className="row-sub">
                       5RM ~{Math.round(repMax(t.currentE1rm, 5))} · 10RM ~{Math.round(repMax(t.currentE1rm, 10))} {unit}
                     </div>
@@ -219,7 +226,7 @@ export default function StatsPage() {
             {prs.slice(0, 15).map((p) => (
               <li key={p.set.id} className="pr-row">
                 <div className="row-main">
-                  <div className="row-title">{p.exercise.name}</div>
+                  <div className="row-title">{p.label}</div>
                   <div className="row-sub">{p.kinds.map((k) => PR_LABEL[k]).join(' · ')}</div>
                 </div>
                 <div className="row-meta">

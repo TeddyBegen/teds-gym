@@ -629,6 +629,15 @@ html[data-motion='off'] *, html[data-motion='off'] *::before, html[data-motion='
 .var-toggles { display: flex; flex-direction: column; gap: 6px; }
 .var-filter { margin-bottom: 4px; }
 .var-tag { display: inline-block; font-size: 0.78rem; color: var(--muted); }
+.var-tag.inline { margin-left: 6px; font-weight: 400; }
+.var-filters { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 12px; }
+.var-filters .chips { flex-wrap: nowrap; }
+.var-filter-dim { font-size: 0.78rem; color: var(--muted); align-self: center; min-width: 64px; }
+.forms-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.forms-table td { padding: 6px 4px; border-top: 1px solid var(--border); }
+.forms-table tr:first-child td { border-top: 0; }
+.forms-table button { all: unset; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.forms-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .var-toggles p { margin: 0; }
 
 /* ---- Sky themes ----

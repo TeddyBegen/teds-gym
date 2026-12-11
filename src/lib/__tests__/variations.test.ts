@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../db';
 import { addExerciseToWorkout, addSet, finishWorkout, setExerciseVariant, setWorkoutTimes, startWorkout } from '../workout';
-import { cleanVariant, defaultDims, pickHistory, sameVariant, variantLabel, variantsUsed, type Variant } from '../variations';
+import { cleanVariant, defaultDims, matchesFilter, pickHistory, sensibleOptions, sameVariant, variantLabel, variantsUsed, type Variant } from '../variations';
 import { exerciseHistory } from '../stats';
 
 const DAY = 86400000;
@@ -26,14 +26,28 @@ async function log(exerciseId: string, variant: Variant, sets: [number, number][
 
 describe('variation helpers', () => {
   it('suggests sensible pickers per equipment', () => {
-    expect(defaultDims({ name: 'Tricep Pushdown', muscle: 'Triceps', equipment: 'Cable' })).toEqual(
-      expect.arrayContaining(['attachment', 'grip', 'side']),
-    );
-    expect(defaultDims({ name: 'Lat Pulldown', muscle: 'Back', equipment: 'Cable' })).toEqual(['attachment', 'grip']);
-    expect(defaultDims({ name: 'Bench Press', muscle: 'Chest', equipment: 'Barbell' })).toEqual(['grip', 'width', 'angle']);
+    expect(defaultDims({ name: 'Tricep Pushdown', muscle: 'Triceps', equipment: 'Cable' })).toEqual(['attachment', 'side']);
+    expect(defaultDims({ name: 'Lat Pulldown', muscle: 'Back', equipment: 'Cable' })).toEqual(['attachment', 'grip', 'width']);
+    expect(defaultDims({ name: 'Bench Press', muscle: 'Chest', equipment: 'Barbell' })).toEqual(['width', 'angle']);
     expect(defaultDims({ name: 'Back Squat', muscle: 'Legs', equipment: 'Barbell' })).toEqual(['stance']);
     expect(defaultDims({ name: 'Pull-up', muscle: 'Back', equipment: 'Bodyweight' })).toEqual(['grip', 'width']);
     expect(defaultDims({ name: 'Incline Bench Press', muscle: 'Chest', equipment: 'Barbell' })).not.toContain('angle');
+    expect(defaultDims({ name: 'Dumbbell Bench Press', muscle: 'Chest', equipment: 'Dumbbell' })).not.toContain('side');
+  });
+
+  it('only offers options that make sense for the lift', () => {
+    const bench = { name: 'Bench Press', muscle: 'Chest', equipment: 'Barbell' };
+    expect(sensibleOptions(bench, 'grip')).not.toContain('Hook');
+    expect(sensibleOptions({ name: 'Deadlift', muscle: 'Back', equipment: 'Barbell' }, 'grip')).toContain('Hook');
+    const dbPress = { name: 'Dumbbell Shoulder Press', muscle: 'Shoulders', equipment: 'Dumbbell' };
+    expect(sensibleOptions(dbPress, 'side')).not.toContain('Single-leg');
+    expect(sensibleOptions({ name: 'Leg Press', muscle: 'Legs', equipment: 'Machine' }, 'side')).not.toContain('Single-arm');
+  });
+
+  it('filters by a single dimension', () => {
+    expect(matchesFilter({ width: 'Wide', grip: 'Overhand' }, { width: 'Wide' })).toBe(true);
+    expect(matchesFilter({ width: 'Close' }, { width: 'Wide' })).toBe(false);
+    expect(matchesFilter({}, {})).toBe(true);
   });
 
   it('compares and labels variants ignoring blanks and key order', () => {
