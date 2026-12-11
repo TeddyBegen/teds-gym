@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
+  clearLocalData,
   copyBackupText,
   ensurePersistent,
   importBackup,
@@ -368,6 +369,17 @@ export default function SettingsPage() {
         ) : (
           <p className="muted small">No snapshots yet. The first one is made after your first workout.</p>
         )}
+
+        <button
+          className="btn btn-ghost danger"
+          onClick={async () => {
+            if (!confirm('Delete all workouts, exercises, settings and snapshots on this device? This cannot be undone. Save a backup first if you want to keep anything.')) return;
+            await clearLocalData();
+            location.reload();
+          }}
+        >
+          Clear local data
+        </button>
       </section>
 
       <Sheet open={!!pending} onClose={() => setPending(null)} title="Restore backup">

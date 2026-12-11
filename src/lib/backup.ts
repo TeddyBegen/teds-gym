@@ -282,6 +282,12 @@ export async function restoreSnapshot(id: number) {
   return restoreData(snap.json);
 }
 
+/** Delete everything stored on this device: workouts, exercises, settings and snapshots. */
+export async function clearLocalData(): Promise<void> {
+  await Promise.all([db.delete(), snapDb.delete()]);
+  localStorage.clear();
+}
+
 /** Ask the browser to keep our data even under storage pressure. Returns whether it's protected. */
 export async function ensurePersistent(): Promise<boolean | null> {
   if (!navigator.storage?.persisted) return null;
