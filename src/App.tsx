@@ -30,11 +30,11 @@ export default function App() {
   const active = useLiveQuery(() => db.workouts.filter((w) => w.endedAt == null).count(), []);
   const location = useLocation();
   const tab = tabIndex(location.pathname);
-  const { animations, theme } = useSettings();
-  const settingsLoaded = useLiveQuery(() => db.settings.count(), []) !== undefined;
+  const { theme, haptics } = useSettings();
   useEffect(() => {
-    document.documentElement.dataset.motion = animations ? 'on' : 'off';
-  }, [animations]);
+    document.documentElement.dataset.haptics = haptics ? 'on' : 'off';
+  }, [haptics]);
+  const settingsLoaded = useLiveQuery(() => db.settings.count(), []) !== undefined;
   // Wait for settings to load so the saved theme isn't briefly replaced by the default.
   useEffect(() => {
     if (!settingsLoaded) return;

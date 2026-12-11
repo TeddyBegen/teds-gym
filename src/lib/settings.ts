@@ -13,9 +13,9 @@ export interface Settings {
   lastBackupAt: number;
   backupEvery: 'workout' | 'week' | 'off';
   backupSnoozeUntil: number;
-  /** Confetti, transitions and other motion. The OS Reduce Motion setting also turns them off. */
-  animations: boolean;
   theme: ThemeChoice;
+  /** Vibrate on button presses and achievements. */
+  haptics: boolean;
 }
 
 export type ThemeName = 'classic' | 'glass' | 'dawn' | 'sunrise' | 'midday' | 'sunset' | 'dusk';
@@ -93,8 +93,8 @@ export const DEFAULT_SETTINGS: Settings = {
   lastBackupAt: 0,
   backupEvery: 'week',
   backupSnoozeUntil: 0,
-  animations: true,
   theme: 'auto',
+  haptics: true,
 };
 
 export function useSettings(): Settings {

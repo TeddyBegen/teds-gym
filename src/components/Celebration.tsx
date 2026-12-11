@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Workout, type WorkoutSet } from '../lib/db';
 import { volume } from '../lib/stats';
 import { findPRs, PR_LABEL, type PRKind } from '../lib/progression';
-import { confetti, haptic } from '../lib/fx';
+import { haptic } from '../lib/fx';
 import { useCountUp } from '../lib/useCountUp';
 import { fmtNum } from '../lib/format';
 import { Icon } from './Icon';
@@ -54,18 +54,7 @@ export function Celebration({
 
   useEffect(() => {
     haptic([30, 60, 30, 60, 80]);
-    confetti({ power: 2, y: innerHeight * 0.3 });
-    const t = setTimeout(() => confetti({ power: 1.2, x: innerWidth * 0.2, y: innerHeight * 0.5 }), 450);
-    const t2 = setTimeout(() => confetti({ power: 1.2, x: innerWidth * 0.8, y: innerHeight * 0.5 }), 700);
-    return () => {
-      clearTimeout(t);
-      clearTimeout(t2);
-    };
   }, []);
-
-  useEffect(() => {
-    if (prs?.length) setTimeout(() => confetti({ power: 1.5, y: innerHeight * 0.6 }), 1300);
-  }, [prs?.length]);
 
   const nameOf = (id: string) => names?.find((e) => e?.id === id)?.name ?? '';
 

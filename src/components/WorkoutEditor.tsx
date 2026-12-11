@@ -24,7 +24,7 @@ import { Sheet } from './Sheet';
 import { VideoPanel } from './VideoPanel';
 import { RestTimer } from './RestTimer';
 import { unlockAudio } from '../lib/device';
-import { confettiFrom, haptic } from '../lib/fx';
+import { haptic } from '../lib/fx';
 import { WorkoutRecs } from './WorkoutRecs';
 import { useAllData } from '../lib/useData';
 import { Help } from './Help';
@@ -176,7 +176,6 @@ function ExerciseBlock({
       const s = sets.find((x) => x.id === id);
       if (s && onPR) {
         haptic([30, 50, 30, 50, 60]);
-        confettiFrom(document.querySelector(`[data-set="${id}"] .check`), 0.9);
         onPR(`🏆 New PR! ${exercise.name}: ${fmtNum(s.weight)} ${unit} × ${fmtNum(s.reps)} (${kinds.map((k, i) => (i ? PR_LABEL[k].charAt(0).toLowerCase() + PR_LABEL[k].slice(1) : PR_LABEL[k])).join(', ')})`);
       }
     }
@@ -411,7 +410,7 @@ function SetRow({
 }) {
   const [menu, setMenu] = useState(false);
   // 'pr' when a tick turned out to be a record. Plain ticks don't animate: they happen dozens of times a
-  // session, so they must feel instant. Cleared by timer so it also resets when animations are off.
+  // session, so they must feel instant. Cleared by timer so it also resets when motion is reduced.
   const [pop, setPop] = useState<'' | 'pr'>('');
   const hadPR = useRef(!!pr);
   useEffect(() => {
@@ -467,10 +466,7 @@ function SetRow({
             if (done && set.weight == null && prev) patch.weight = prev.weight;
             if (done && set.reps == null && prev) patch.reps = prev.reps;
             update(patch);
-            if (done) {
-              haptic();
-              onDone();
-            }
+            if (done) onDone();
           }}
         >
           <Icon name="check" size={18} />

@@ -98,7 +98,6 @@ export default function SettingsPage() {
   const s = useSettings();
   const fileRef = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState('');
-  const [howto, setHowto] = useState(false);
   const [keyStatus, setKeyStatus] = useState('');
 
   async function testKey() {
@@ -225,11 +224,11 @@ export default function SettingsPage() {
           </select>
         </label>
         <label>
-          Fun animations
+          Haptic feedback
           <Seg>
             {[true, false].map((on) => (
-              <button key={String(on)} className={s.animations === on ? 'on' : ''} onClick={() => setSetting('animations', on)}>
-                {on ? 'On 🎉' : 'Off'}
+              <button key={String(on)} className={s.haptics === on ? 'on' : ''} onClick={() => setSetting('haptics', on)}>
+                {on ? 'On' : 'Off'}
               </button>
             ))}
           </Seg>
@@ -291,20 +290,20 @@ export default function SettingsPage() {
         <h2 className="section-title flush">
           Backup & storage{' '}
           <Help>
+            {persisted ? "Data is stored permanently on this phone. The browser won't clear it." : 'Data is stored on this phone.'}{' '}
             Removing the app from your home screen deletes its data. A backup saved in <b>Files</b> survives that. Use{' '}
             <b>Save backup → Save to Files</b> and the same folder each time to replace <code>{BACKUP_FILENAME}</code>.
           </Help>
         </h2>
-        <div className="storage-status">
-          <span className={`dot-status ${persisted ? 'good' : 'warn'}`} />
-          <span className="small">
-            {persisted
-              ? 'Data is stored permanently on this phone. The browser won\'t clear it.'
-              : persisted === false
-                ? 'Data is on this phone, but not yet marked permanent. Open the app from the home-screen icon (not Safari) to protect it.'
-                : 'Data is stored on this phone.'}
-          </span>
-        </div>
+        {/* Stays visible: it asks the user to act before data can be lost. */}
+        {persisted === false && (
+          <div className="storage-status">
+            <span className="dot-status warn" />
+            <span className="small">
+              Data is on this phone, but not yet marked permanent. Open the app from the home-screen icon (not Safari) to protect it.
+            </span>
+          </div>
+        )}
         <div className="muted small">
           Last backup: <strong>{s.lastBackupAt ? `${relativeDays(s.lastBackupAt)} (${formatDate(s.lastBackupAt, { withTime: true })})` : 'never'}</strong>
         </div>
@@ -323,30 +322,6 @@ export default function SettingsPage() {
           <button className="btn btn-small btn-text" onClick={() => setPasting(true)}>
             Paste backup text
           </button>
-        </div>
-        <div className="howto">
-          <button type="button" className="howto-toggle" aria-expanded={howto} onClick={() => setHowto(!howto)}>
-            One-tap backups to iCloud Drive (iPhone Shortcut)
-          </button>
-          <Collapse open={howto}>
-            <ol className="small">
-              <li>
-                Open the <b>Shortcuts</b> app → <b>+</b> and name it <b>Save Ted's Gym backup</b>.
-              </li>
-              <li>
-                Tap <b>ⓘ</b> → turn on <b>Show in Share Sheet</b>. Set the share sheet input to <b>Files</b>.
-              </li>
-              <li>
-                Add <b>Save File</b>. Tap its <b>›</b>, turn <b>Ask Where to Save</b> off, pick <b>iCloud Drive</b> and a new
-                folder <b>Ted's Gym</b>. Turn <b>Overwrite If File Exists</b> on.
-              </li>
-              <li>Tap <b>Done</b>.</li>
-            </ol>
-            <p className="muted small">
-              To back up, tap <b>Save backup</b> and pick <b>Save Ted's Gym backup</b> in the share sheet. It replaces{' '}
-              <code>{BACKUP_FILENAME}</code> in iCloud Drive/Ted's Gym. To restore, use <b>Restore from file</b>.
-            </p>
-          </Collapse>
         </div>
         <label>
           Remind me to back up
