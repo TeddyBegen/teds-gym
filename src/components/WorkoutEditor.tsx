@@ -27,6 +27,8 @@ import { unlockAudio } from '../lib/device';
 import { confettiFrom, haptic } from '../lib/fx';
 import { WorkoutRecs } from './WorkoutRecs';
 import { useAllData } from '../lib/useData';
+import { Help } from './Help';
+import { Collapse } from './Collapse';
 
 type Unit = 'kg' | 'lb';
 
@@ -240,7 +242,7 @@ function ExerciseBlock({
         onChange={(v) => setExerciseVariant(workout.id, exercise.id, v)}
       />
 
-      {menu && (
+      <Collapse open={menu}>
         <div className="ex-menu">
           <button className="chip" onClick={() => { setNoteOpen(true); setMenu(false); }}>
             <Icon name="edit" size={16} /> Note
@@ -263,9 +265,9 @@ function ExerciseBlock({
             <Icon name="trash" size={16} /> Remove
           </button>
         </div>
-      )}
+      </Collapse>
 
-      {varSettings && (
+      <Collapse open={varSettings}>
         <div className="var-settings">
           <div className="set-menu-row">
             <strong className="small">Variations for {exercise.name}</strong>
@@ -279,7 +281,7 @@ function ExerciseBlock({
             onChange={(dims) => db.exercises.update(exercise.id, { variationDims: dims ?? undefined })}
           />
         </div>
-      )}
+      </Collapse>
 
       {suggestion && pending.length > 0 && (
         <div className={`suggest ${alreadyApplied ? 'applied' : ''}`}>
@@ -475,18 +477,20 @@ function SetRow({
         </button>
       </div>
 
-      {(set.rpe || set.note || pr) && !menu && (
+      <Collapse open={!!(set.rpe || set.note || pr) && !menu}>
         <div className="set-meta" onClick={() => setMenu(true)}>
           {pr && <span className="pr-text">🏆 {pr.map((k) => PR_LABEL[k]).join(' · ')}</span>}
           {set.rpe && <span className="rpe">RPE {set.rpe}</span>}
           {set.note && <span className="muted">{set.note}</span>}
         </div>
-      )}
+      </Collapse>
 
-      {menu && (
+      <Collapse open={menu}>
         <div className="set-menu">
           <div className="set-menu-row">
-            <span className="muted small">Effort (RPE)</span>
+            <span className="muted small">
+              Effort (RPE) <Help>Reps you had left: 10 = none · 9 = 1 · 8 = 2 · 7 = 3.</Help>
+            </span>
             <div className="chips">
               {RPE_VALUES.map((v) => (
                 <button key={v} className={`chip ${set.rpe === v ? 'on' : ''}`} onClick={() => update({ rpe: set.rpe === v ? undefined : v })}>
@@ -495,7 +499,6 @@ function SetRow({
               ))}
             </div>
           </div>
-          <p className="muted small rpe-help">10 = nothing left · 9 = 1 rep left · 8 = 2 left · 7 = 3 left</p>
           <input
             className="set-note"
             placeholder="Set note (optional)"
@@ -519,7 +522,7 @@ function SetRow({
             </button>
           </div>
         </div>
-      )}
+      </Collapse>
     </>
   );
 }

@@ -69,7 +69,7 @@ export function RestoreCard() {
   return (
     <section className="card restore-card">
       <strong>Reinstalled or new phone?</strong>
-      <p className="muted small">Restore your history from a Ted's Gym backup file (e.g. TedsGym-backup.json in Files).</p>
+      <p className="muted small">Restore your history from a backup file in Files.</p>
       <button className="btn" onClick={() => ref.current?.click()}>
         Restore from backup
       </button>

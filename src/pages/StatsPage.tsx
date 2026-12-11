@@ -24,6 +24,7 @@ import { latestReport, usualWeek } from '../lib/report';
 import { startOfWeek as weekStartOf } from '../lib/analytics';
 import { variantLabel } from '../lib/variations';
 import { Seg } from '../components/Seg';
+import { Help } from '../components/Help';
 
 const DAY = 86400000;
 const STATUS: Record<TrendStatus, { label: string; cls: string }> = {
@@ -108,7 +109,14 @@ export default function StatsPage() {
 
       <section className="card">
         <div className="card-head">
-          <h2 className="section-title flush">Muscle balance</h2>
+          <h2 className="section-title flush">
+            Muscle balance{' '}
+            <Help>
+              {usual
+                ? `Working sets vs your usual week (average of the last ${usual.weeks} weeks).`
+                : 'Working sets vs a general weekly target. About 10–20 sets per muscle builds muscle.'}
+            </Help>
+          </h2>
           <Seg className="mini">
             {(['week', 28] as const).map((r) => (
               <button key={r} className={range === r ? 'on' : ''} onClick={() => setRange(r)}>
@@ -117,11 +125,6 @@ export default function StatsPage() {
             ))}
           </Seg>
         </div>
-        <p className="muted small">
-          {usual
-            ? `Working sets vs your usual week (average of the last ${usual.weeks} weeks).`
-            : 'Working sets vs a general weekly target (~10–20 sets per muscle builds muscle).'}
-        </p>
         <div className="balance">
           {MAJOR_MUSCLES.map((m) => {
             const target = Math.max(1, Math.round((usual ? usual.muscleSets[m] : MUSCLE_TARGETS[m]) * factor));
@@ -180,8 +183,9 @@ export default function StatsPage() {
 
       {trends.length > 0 && (
         <section className="card">
-          <h2 className="section-title flush">Strength · estimated maxes</h2>
-          <p className="muted small">Estimated from your best set (Epley formula). Tap a lift for details.</p>
+          <h2 className="section-title flush">
+            Strength · estimated maxes <Help>Estimated one-rep max from your best set (Epley formula). Tap a lift for details.</Help>
+          </h2>
           <ul className="list trends">
             {trends.slice(0, 12).map((t) => (
               <li key={`${t.exercise.id}|${t.variantKey}`}>

@@ -121,7 +121,7 @@ export function VideoPanel({ exercise }: { exercise: Exercise }) {
         </>
       ) : (
         <p className="muted">
-          {searching ? 'Finding a form video…' : 'No example video saved yet. Find a YouTube Short or Instagram Reel below.'}
+          {searching ? 'Finding a form video…' : 'No video yet.'}
         </p>
       )}
 
@@ -132,7 +132,7 @@ export function VideoPanel({ exercise }: { exercise: Exercise }) {
         </button>
       ) : (
         <p className="muted small">
-          Tip: add a free YouTube API key in <Link to="/settings">Settings</Link> to search and preview Shorts right here.
+          Add a YouTube API key in <Link to="/settings">Settings</Link> to search here.
         </p>
       )}
       <div className="btn-row">

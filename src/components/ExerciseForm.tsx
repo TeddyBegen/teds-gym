@@ -9,6 +9,7 @@ import { defaultDims } from '../lib/variations';
 import { VariationToggles } from './VariantPicker';
 import { Icon } from './Icon';
 import { confirmPause } from '../lib/fx';
+import { Help } from './Help';
 
 const EQUIPMENT = ['Barbell', 'Dumbbell', 'Cable', 'Machine', 'Bodyweight', 'Kettlebell', 'Band', 'Other'];
 
@@ -107,7 +108,9 @@ export function ExerciseForm({
           <textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Seat height, grip, cues…" />
         </label>
         <fieldset className="prog">
-          <legend>Variations to track (grip, attachment…)</legend>
+          <legend>
+            Variations to track <Help>Pick what you log each session, like grip or attachment. Each variation keeps its own records.</Help>
+          </legend>
           <VariationToggles
             value={dims}
             suggested={defaultDims({ name: name.trim(), muscle, equipment: equipment || undefined })}
@@ -115,7 +118,9 @@ export function ExerciseForm({
           />
         </fieldset>
         <fieldset className="prog">
-          <legend>Progression (for “next weight” suggestions)</legend>
+          <legend>
+            Progression <Help>When you hit max reps on every set, the app suggests adding one step and going back to min reps.</Help>
+          </legend>
           <div className="prog-grid">
             <label>
               Min reps
@@ -130,9 +135,6 @@ export function ExerciseForm({
               <NumInput value={increment} placeholder={String(defaultIncrement(equipment || undefined, unit))} onCommit={setIncrement} />
             </label>
           </div>
-          <p className="muted small">
-            When you reach max reps on every set, the app suggests adding the step and dropping back to min reps.
-          </p>
         </fieldset>
         <button className={`btn btn-accent btn-block ${saved ? 'confirmed' : ''}`} onClick={save} disabled={!name.trim()}>
           {saved ? <Icon name="check" size={22} /> : 'Save'}

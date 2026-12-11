@@ -142,7 +142,7 @@ export function ExercisePreview({
       ) : (
         <>
           <p className="muted small">
-            Add a YouTube API key in <Link to="/settings">Settings</Link> to watch videos right here. For now:
+            Add a YouTube API key in <Link to="/settings">Settings</Link> to watch here, or open:
           </p>
           <div className="btn-row">
             <a className="btn btn-ghost" href={youtubeSearchUrl(name)} target="_blank" rel="noreferrer">
@@ -203,7 +203,6 @@ export function ExercisePreview({
         </div>
       )}
       {added && !existing && <p className="small">Added ✓</p>}
-      {selected && <p className="muted small">The selected video is saved with the exercise.</p>}
     </Sheet>
   );
 }

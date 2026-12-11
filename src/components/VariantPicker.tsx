@@ -90,14 +90,13 @@ export function VariationToggles({
           </button>
         ))}
       </div>
-      <p className="muted small flush-p">
-        Pick what you want to track each session.{' '}
-        {value && (
+      {value && (
+        <p className="small flush-p">
           <button type="button" className="link-btn" onClick={() => onChange(null)}>
             Reset to suggested
           </button>
-        )}
-      </p>
+        </p>
+      )}
     </div>
   );
 }

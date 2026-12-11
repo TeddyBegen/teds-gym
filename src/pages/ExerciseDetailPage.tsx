@@ -24,6 +24,7 @@ import {
   type Variant,
 } from '../lib/variations';
 import { isStalled, repMax, suggestNext, DEFAULT_REP_MAX, DEFAULT_REP_MIN, defaultIncrement } from '../lib/progression';
+import { Help } from '../components/Help';
 
 type Metric = 'weight' | 'e1rm' | 'volume';
 
@@ -131,7 +132,9 @@ export default function ExerciseDetailPage() {
       {used.length > 1 && (
         <section className="card">
           <div className="card-head">
-            <h2 className="section-title flush">All forms</h2>
+            <h2 className="section-title flush">
+              All forms <Help>Stats combine every form unless you filter. Each form keeps its own records and targets during workouts.</Help>
+            </h2>
             {filtered && (
               <button className="chip" onClick={() => setFilter({})}>
                 Show all
@@ -174,11 +177,11 @@ export default function ExerciseDetailPage() {
               ))}
             </div>
           )}
-          <p className="muted small flush-p">
-            {filtered
-              ? `Stats below: ${variantLabel(active)} only (${finished.length} sessions).`
-              : 'Stats below combine every form. Each form keeps its own records and targets during workouts.'}
-          </p>
+          {filtered && (
+            <p className="muted small flush-p">
+              Showing {variantLabel(active)} only ({finished.length} sessions).
+            </p>
+          )}
         </section>
       )}
 
@@ -269,7 +272,12 @@ export default function ExerciseDetailPage() {
 
           {sum.bestE1rm && (
             <section className="card">
-              <h2 className="section-title flush">Estimated rep maxes</h2>
+              <h2 className="section-title flush">
+                Estimated rep maxes{' '}
+                <Help>
+                  Based on your best set, {fmtNum(sum.bestE1rm.set.weight)} {unit} × {fmtNum(sum.bestE1rm.set.reps)}. Less accurate above ~10 reps.
+                </Help>
+              </h2>
               <div className="repmax">
                 {[1, 3, 5, 8, 10, 12].map((r) => (
                   <div key={r}>
@@ -278,10 +286,6 @@ export default function ExerciseDetailPage() {
                   </div>
                 ))}
               </div>
-              <p className="muted small flush-p">
-                Based on your best set, {fmtNum(sum.bestE1rm.set.weight)} {unit} × {fmtNum(sum.bestE1rm.set.reps)}. Estimates are less
-                accurate above ~10 reps.
-              </p>
             </section>
           )}
 

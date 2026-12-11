@@ -8,6 +8,7 @@ import { setSetting, useSettings } from '../lib/settings';
 import { useAllData } from '../lib/useData';
 import { WeekPlanDays } from '../components/WeekPlan';
 import { Icon } from '../components/Icon';
+import { Help } from '../components/Help';
 
 const DAY = 86400000;
 const range = (ws: number, we: number) =>
@@ -61,7 +62,6 @@ export default function ReportPage() {
             <Kpi label="sets" value={Math.round(report.sets)} usual={report.usual?.sets} />
             <Kpi label="time" value={compactTime(report.minutes)} usual={report.usual ? compactTime(report.usual.minutes) : undefined} raw />
           </div>
-          {!report.usual && <p className="muted small">First week logged. From next week the report compares against your usual week.</p>}
 
           <section className="card">
             <h2 className="section-title flush">📈 Improvements</h2>
@@ -95,8 +95,14 @@ export default function ReportPage() {
           </section>
 
           <section className="card">
-            <h2 className="section-title flush">💪 Muscle groups</h2>
-            <p className="muted small">{report.usual ? `Compared with your usual week (average of the ${report.usual.weeks} weeks before).` : 'Sets and sessions this week.'}</p>
+            <h2 className="section-title flush">
+              💪 Muscle groups{' '}
+              <Help>
+                {report.usual
+                  ? `Compared with your usual week (average of the ${report.usual.weeks} weeks before).`
+                  : 'Sets and sessions this week. From next week, compared with your usual week.'}
+              </Help>
+            </h2>
             <ul className="muscle-report">
               {report.muscles.map((m) => (
                 <li key={m.muscle} className={m.status}>

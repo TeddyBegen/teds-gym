@@ -134,8 +134,7 @@ export default function DiscoverPage() {
             </>
           ) : (
             <p className="muted small">
-              Add a free YouTube API key in <Link to="/settings">Settings</Link> to search and watch videos here. You can still
-              tap an exercise below to find videos on YouTube or Instagram.
+              Add a YouTube API key in <Link to="/settings">Settings</Link> to search videos here.
             </p>
           )}
         </section>

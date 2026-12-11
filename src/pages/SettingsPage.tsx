@@ -21,6 +21,8 @@ import { DEFAULT_BAR } from '../lib/progression';
 import { NumInput } from '../components/NumInput';
 import { generateDemoData } from '../lib/demo';
 import { Seg } from '../components/Seg';
+import { Help } from '../components/Help';
+import { Collapse } from '../components/Collapse';
 
 const themeLabel = (key: string) => THEMES.find((t) => t.key === key)?.label ?? key;
 
@@ -28,6 +30,7 @@ export default function SettingsPage() {
   const s = useSettings();
   const fileRef = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState('');
+  const [howto, setHowto] = useState(false);
   const [keyStatus, setKeyStatus] = useState('');
 
   async function testKey() {
@@ -185,16 +188,17 @@ export default function SettingsPage() {
       </section>
 
       <section className="card form">
-        <h2 className="section-title flush">YouTube search</h2>
-        <p className="muted small">
-          Optional. With a free YouTube Data API v3 key the app automatically finds a form video (YouTube Short) for each exercise, and you can search for others without leaving the app. Create one in
-          the{' '}
-          <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noreferrer">
-            Google Cloud console
-          </a>{' '}
-          (enable “YouTube Data API v3”, then Credentials → Create API key). The key is stored only on this device. Without
-          a key you can still open YouTube/Instagram and paste a link back.
-        </p>
+        <h2 className="section-title flush">
+          YouTube search{' '}
+          <Help>
+            Optional. A free YouTube Data API v3 key finds a form video for each exercise and lets you search without
+            leaving the app. Create one in the{' '}
+            <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noreferrer">
+              Google Cloud console
+            </a>{' '}
+            (enable “YouTube Data API v3”, then Credentials → Create API key). It's stored only on this device.
+          </Help>
+        </h2>
         <input
           type="password"
           autoComplete="off"
@@ -235,7 +239,13 @@ export default function SettingsPage() {
       )}
 
       <section className="card form" id="backup">
-        <h2 className="section-title flush">Backup & storage</h2>
+        <h2 className="section-title flush">
+          Backup & storage{' '}
+          <Help>
+            Removing the app from your home screen deletes its data. A backup saved in <b>Files</b> survives that. Use{' '}
+            <b>Save backup → Save to Files</b> and the same folder each time to replace <code>{BACKUP_FILENAME}</code>.
+          </Help>
+        </h2>
         <div className="storage-status">
           <span className={`dot-status ${persisted ? 'good' : 'warn'}`} />
           <span className="small">
@@ -246,11 +256,6 @@ export default function SettingsPage() {
                 : 'Data is stored on this phone.'}
           </span>
         </div>
-        <p className="muted small">
-          Removing the app from your home screen deletes its data. A backup file saved in <b>Files</b> (On My iPhone or iCloud
-          Drive) survives that. Tap <b>Save backup → Save to Files</b> and choose the same folder each time to replace the
-          previous <code>{BACKUP_FILENAME}</code>.
-        </p>
         <div className="muted small">
           Last backup: <strong>{s.lastBackupAt ? `${relativeDays(s.lastBackupAt)} (${formatDate(s.lastBackupAt, { withTime: true })})` : 'never'}</strong>
         </div>
@@ -270,29 +275,30 @@ export default function SettingsPage() {
             Paste backup text
           </button>
         </div>
-        <details className="howto">
-          <summary>One-tap backups to iCloud Drive (iPhone Shortcut)</summary>
-          <p className="muted small">Set this up once. After that, back up with one tap and no folder picking.</p>
-          <ol className="small">
-            <li>
-              Open the <b>Shortcuts</b> app → <b>+</b> and name it <b>Save Ted's Gym backup</b>.
-            </li>
-            <li>
-              Tap <b>ⓘ</b> (or the name at the top) → turn on <b>Show in Share Sheet</b>. Set the share sheet input to <b>Files</b>.
-            </li>
-            <li>
-              Add the action <b>Save File</b>. Tap its <b>›</b> to expand it and turn <b>Ask Where to Save</b> off. Tap the folder
-              and pick <b>iCloud Drive</b>, then make a new folder called <b>Ted's Gym</b>. Turn <b>Overwrite If File Exists</b> on.
-            </li>
-            <li>Tap <b>Done</b>.</li>
-          </ol>
-          <p className="muted small">
-            To back up, tap <b>Save backup</b> and pick <b>Save Ted's Gym backup</b> from the share sheet. To put it at the top
-            of the share sheet, scroll to the end of the app row, tap <b>More → Edit</b> and add it to Favorites.
-            Each backup replaces <code>{BACKUP_FILENAME}</code> in iCloud Drive/Ted's Gym. To restore, tap <b>Restore from
-            file</b> and open that file.
-          </p>
-        </details>
+        <div className="howto">
+          <button type="button" className="howto-toggle" aria-expanded={howto} onClick={() => setHowto(!howto)}>
+            One-tap backups to iCloud Drive (iPhone Shortcut)
+          </button>
+          <Collapse open={howto}>
+            <ol className="small">
+              <li>
+                Open the <b>Shortcuts</b> app → <b>+</b> and name it <b>Save Ted's Gym backup</b>.
+              </li>
+              <li>
+                Tap <b>ⓘ</b> → turn on <b>Show in Share Sheet</b>. Set the share sheet input to <b>Files</b>.
+              </li>
+              <li>
+                Add <b>Save File</b>. Tap its <b>›</b>, turn <b>Ask Where to Save</b> off, pick <b>iCloud Drive</b> and a new
+                folder <b>Ted's Gym</b>. Turn <b>Overwrite If File Exists</b> on.
+              </li>
+              <li>Tap <b>Done</b>.</li>
+            </ol>
+            <p className="muted small">
+              To back up, tap <b>Save backup</b> and pick <b>Save Ted's Gym backup</b> in the share sheet. It replaces{' '}
+              <code>{BACKUP_FILENAME}</code> in iCloud Drive/Ted's Gym. To restore, use <b>Restore from file</b>.
+            </p>
+          </Collapse>
+        </div>
         <label>
           Remind me to back up
           <Seg>
@@ -322,11 +328,13 @@ export default function SettingsPage() {
         />
         {msg && <p className="small">{msg}</p>}
 
-        <h3 className="section-title flush">Automatic snapshots</h3>
-        <p className="muted small">
-          The app keeps its own copies (daily, after each workout, and before any restore) so you can undo mistakes like a
-          deleted workout. These live inside the app, so they don't replace a Files backup.
-        </p>
+        <h3 className="section-title flush">
+          Automatic snapshots{' '}
+          <Help>
+            Copies kept inside the app (daily, after each workout and before any restore) to undo mistakes like a deleted
+            workout. They don't replace a Files backup.
+          </Help>
+        </h3>
         {snapshots?.length ? (
           <ul className="list snapshots">
             {snapshots.map((sn) => (
@@ -347,10 +355,6 @@ export default function SettingsPage() {
           <p className="muted small">No snapshots yet. The first one is made after your first workout.</p>
         )}
       </section>
-
-      <p className="muted small center">
-        Ted's Gym · iPhone: Safari → Share → “Add to Home Screen”.
-      </p>
 
       <Sheet open={!!pending} onClose={() => setPending(null)} title="Restore backup">
         {pending && (
