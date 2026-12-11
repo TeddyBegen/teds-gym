@@ -5,8 +5,6 @@ export interface Settings {
   unit: 'kg' | 'lb';
   restSeconds: number;
   youtubeApiKey: string;
-  /** Barbell weight for the plate calculator; null = 20 kg / 45 lb. */
-  barWeight: number | null;
   /** weekStart of the last weekly report the user opened */
   reportSeen: number;
   /** When a backup file was last saved outside the app */
@@ -88,7 +86,6 @@ export const DEFAULT_SETTINGS: Settings = {
   unit: 'kg',
   restSeconds: 90,
   youtubeApiKey: '',
-  barWeight: null,
   reportSeen: 0,
   lastBackupAt: 0,
   backupEvery: 'week',

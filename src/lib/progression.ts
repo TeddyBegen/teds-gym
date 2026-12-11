@@ -156,25 +156,6 @@ export function findPRs(prior: WorkoutSet[], current: WorkoutSet[]): Map<string,
   return out;
 }
 
-// ---- Plate calculator ----
-
-export const PLATES = { kg: [25, 20, 15, 10, 5, 2.5, 1.25], lb: [45, 35, 25, 10, 5, 2.5] } as const;
-export const DEFAULT_BAR = { kg: 20, lb: 45 } as const;
-
-/** Greedy plate breakdown for one side of the bar. */
-export function platesPerSide(total: number, bar: number, unit: 'kg' | 'lb'): { plates: number[]; leftover: number } | null {
-  if (!(total > bar)) return null;
-  let side = round((total - bar) / 2);
-  const plates: number[] = [];
-  for (const p of PLATES[unit]) {
-    while (side + 1e-9 >= p) {
-      plates.push(p);
-      side = round(side - p);
-    }
-  }
-  return { plates, leftover: round(side * 2) };
-}
-
 /** Estimated weight you could lift for N reps, from an estimated 1RM (inverse Epley). */
 export function repMax(oneRm: number, reps: number): number {
   return reps <= 1 ? oneRm : oneRm / (1 + reps / 30);

@@ -18,8 +18,6 @@ import { resolveTheme, setSetting, THEME_SCHEDULE, THEMES, useSettings, type The
 import { Icon } from '../components/Icon';
 import { isIOS, isStandalone } from '../lib/device';
 import { searchYouTubeShorts } from '../lib/video';
-import { DEFAULT_BAR } from '../lib/progression';
-import { NumInput } from '../components/NumInput';
 import { generateDemoData } from '../lib/demo';
 import { Seg } from '../components/Seg';
 import { Help } from '../components/Help';
@@ -203,14 +201,6 @@ export default function SettingsPage() {
               </button>
             ))}
           </Seg>
-        </label>
-        <label>
-          Barbell weight (plate calculator)
-          <NumInput
-            value={s.barWeight}
-            placeholder={`${DEFAULT_BAR[s.unit]} ${s.unit}`}
-            onCommit={(v) => setSetting('barWeight', v)}
-          />
         </label>
         <label>
           Rest timer after each set

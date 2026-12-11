@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkoutSet } from '../db';
-import { applySuggestion, findPRs, isStalled, platesPerSide, repMax, suggestNext } from '../progression';
+import { applySuggestion, findPRs, isStalled, repMax, suggestNext } from '../progression';
 
 let n = 0;
 const set = (weight: number | null, reps: number | null, extra: Partial<WorkoutSet> = {}): WorkoutSet => ({
@@ -81,15 +81,5 @@ describe('findPRs', () => {
   });
   it('no records the first time an exercise is logged', () => {
     expect(findPRs([], [set(100, 5)]).size).toBe(0);
-  });
-});
-
-describe('platesPerSide', () => {
-  it('breaks a load into plates per side', () => {
-    expect(platesPerSide(100, 20, 'kg')).toEqual({ plates: [25, 15], leftover: 0 });
-    expect(platesPerSide(82.5, 20, 'kg')).toEqual({ plates: [25, 5, 1.25], leftover: 0 });
-    expect(platesPerSide(225, 45, 'lb')).toEqual({ plates: [45, 45], leftover: 0 });
-    expect(platesPerSide(21, 20, 'kg')).toEqual({ plates: [], leftover: 1 });
-    expect(platesPerSide(20, 20, 'kg')).toBeNull();
   });
 });
