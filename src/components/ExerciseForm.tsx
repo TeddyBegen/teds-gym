@@ -7,6 +7,8 @@ import { useSettings } from '../lib/settings';
 import { DEFAULT_REP_MAX, DEFAULT_REP_MIN, defaultIncrement } from '../lib/progression';
 import { defaultDims } from '../lib/variations';
 import { VariationToggles } from './VariantPicker';
+import { Icon } from './Icon';
+import { confirmPause } from '../lib/fx';
 
 const EQUIPMENT = ['Barbell', 'Dumbbell', 'Cable', 'Machine', 'Bodyweight', 'Kettlebell', 'Band', 'Other'];
 
@@ -29,6 +31,10 @@ export function ExerciseForm({
   const [repMax, setRepMax] = useState<number | null>(null);
   const [increment, setIncrement] = useState<number | null>(null);
   const [dims, setDims] = useState<string[] | null>(null);
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    if (open) setSaved(false);
+  }, [open]);
   const { unit } = useSettings();
 
   useEffect(() => {
@@ -54,13 +60,20 @@ export function ExerciseForm({
       increment: increment || undefined,
       variationDims: dims ?? undefined,
     };
-    if (!data.name) return;
+    if (!data.name || saved) return;
+    setSaved(true);
     let id = exercise?.id;
-    if (id) await db.exercises.update(id, data);
-    else {
-      id = uid();
-      await db.exercises.add({ id, ...data, videos: [], createdAt: Date.now() });
+    try {
+      if (id) await db.exercises.update(id, data);
+      else {
+        id = uid();
+        await db.exercises.add({ id, ...data, videos: [], createdAt: Date.now() });
+      }
+    } catch (e) {
+      setSaved(false); // let them retry
+      throw e;
     }
+    await confirmPause();
     onClose();
     onSaved?.(id);
   }
@@ -121,8 +134,8 @@ export function ExerciseForm({
             When you reach max reps on every set, the app suggests adding the step and dropping back to min reps.
           </p>
         </fieldset>
-        <button className="btn btn-accent btn-block" onClick={save} disabled={!name.trim()}>
-          Save
+        <button className={`btn btn-accent btn-block ${saved ? 'confirmed' : ''}`} onClick={save} disabled={!name.trim()}>
+          {saved ? <Icon name="check" size={22} /> : 'Save'}
         </button>
       </div>
     </Sheet>

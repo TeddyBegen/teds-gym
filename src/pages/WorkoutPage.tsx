@@ -12,6 +12,7 @@ import { Icon } from '../components/Icon';
 import { volume } from '../lib/stats';
 import { useSettings } from '../lib/settings';
 import { wakeLockEffect } from '../lib/device';
+import { confirmPause } from '../lib/fx';
 
 export default function WorkoutPage() {
   const active = useLiveQuery(
@@ -39,14 +40,24 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
   const sets = useLiveQuery(() => db.sets.where('workoutId').equals(workout.id).toArray(), [workout.id]) ?? [];
   const done = sets.filter((s) => s.done);
   const allDone = sets.length > 0 && done.length === sets.length;
+  const [finishing, setFinishing] = useState(false);
 
   async function finish() {
+    if (finishing) return;
     const bw = await bodyweightIds(workout.exerciseIds);
     if (!sets.some((s) => isLogged(s, bw.has(s.exerciseId)))) {
       if (confirm('Nothing logged yet. Discard this workout?')) await deleteWorkout(workout.id);
       return;
     }
-    await finishWorkout(workout.id);
+    // Pulse first, then save: once endedAt is set this screen is replaced by the start screen.
+    setFinishing(true);
+    await confirmPause();
+    try {
+      await finishWorkout(workout.id);
+    } catch (e) {
+      setFinishing(false);
+      throw e;
+    }
     navigate(`/history/${workout.id}?celebrate=1`);
   }
 
@@ -72,12 +83,17 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
             </span>
           </div>
         </div>
-        <button className={`btn btn-accent ${allDone ? 'finish-ready' : ''}`} onClick={finish}>
-          Finish
+        <button className={`btn btn-accent ${finishing ? 'confirmed' : allDone ? 'finish-ready' : ''}`} onClick={finish}>
+          {finishing ? <Icon name="check" size={20} /> : 'Finish'}
         </button>
       </header>
 
       <WorkoutEditor workout={workout} active />
+
+      {/* The main action again, full width in thumb reach at the end of the list. */}
+      <button className={`btn btn-accent btn-big btn-block ${finishing ? 'confirmed' : ''}`} onClick={finish}>
+        {finishing ? <Icon name="check" size={24} /> : 'Finish workout'}
+      </button>
 
       <button
         className="btn btn-block btn-text danger"

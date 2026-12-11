@@ -5,6 +5,11 @@ export function motionEnabled(): boolean {
   return !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
 
+/** Time for a success pulse (.btn.confirmed) to play before moving on; none when motion is off. Under 400 ms. */
+export function confirmPause(): Promise<void> {
+  return new Promise((r) => setTimeout(r, motionEnabled() ? 320 : 0));
+}
+
 /** Short buzz on Android; iOS Safari has no vibration API, so it's a no-op there. */
 export function haptic(pattern: number | number[] = 12) {
   try {

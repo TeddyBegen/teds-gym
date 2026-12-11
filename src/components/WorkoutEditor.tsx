@@ -350,7 +350,7 @@ function ExerciseBlock({
         ))}
       </div>
       <div className="ex-foot">
-        <button className="btn btn-small btn-ghost" onClick={() => addSet(workout.id, exercise.id)}>
+        <button className="btn btn-ghost" onClick={() => addSet(workout.id, exercise.id)}>
           <Icon name="plus" size={16} /> Add set
         </button>
         {plates && (
@@ -408,9 +408,9 @@ function SetRow({
   onDone: () => void;
 }) {
   const [menu, setMenu] = useState(false);
-  // 'pop' when ticked, 'pr' when the tick turned out to be a record. Cleared by timer so it also
-  // resets when animations are off (no animationend event then).
-  const [pop, setPop] = useState<'' | 'pop' | 'pr'>('');
+  // 'pr' when a tick turned out to be a record. Plain ticks don't animate: they happen dozens of times a
+  // session, so they must feel instant. Cleared by timer so it also resets when animations are off.
+  const [pop, setPop] = useState<'' | 'pr'>('');
   const hadPR = useRef(!!pr);
   useEffect(() => {
     if (pr && !hadPR.current) setPop('pr');
@@ -418,7 +418,7 @@ function SetRow({
   }, [pr]);
   useEffect(() => {
     if (!pop) return;
-    const t = setTimeout(() => setPop(''), pop === 'pr' ? 1500 : 700);
+    const t = setTimeout(() => setPop(''), 1500);
     return () => clearTimeout(t);
   }, [pop]);
   const update = (patch: Partial<WorkoutSet>) => db.sets.update(set.id, patch);
@@ -465,7 +465,6 @@ function SetRow({
             if (done && set.weight == null && prev) patch.weight = prev.weight;
             if (done && set.reps == null && prev) patch.reps = prev.reps;
             update(patch);
-            setPop(done ? 'pop' : '');
             if (done) {
               haptic();
               onDone();

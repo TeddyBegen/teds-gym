@@ -18,10 +18,11 @@ export interface Settings {
   theme: ThemeChoice;
 }
 
-export type ThemeName = 'classic' | 'dawn' | 'sunrise' | 'midday' | 'sunset' | 'dusk';
+export type ThemeName = 'classic' | 'glass' | 'dawn' | 'sunrise' | 'midday' | 'sunset' | 'dusk';
 /** `color` is the top of the sky, used for the phone's status bar. */
 export const THEMES: { key: ThemeName; label: string; color: string }[] = [
-  { key: 'classic', label: 'Classic (dark)', color: '#0f1115' },
+  { key: 'classic', label: 'Classic (dark)', color: '#000000' },
+  { key: 'glass', label: 'Liquid Glass', color: '#0b0b16' },
   { key: 'dawn', label: 'Dawn', color: '#0b1026' },
   { key: 'sunrise', label: 'Sunrise', color: '#ffd6a5' },
   { key: 'midday', label: 'Midday', color: '#5fb4ff' },
