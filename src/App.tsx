@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, type CSSProperties } from 'react';
 import { NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './lib/db';
@@ -14,9 +14,22 @@ import ReportPage from './pages/ReportPage';
 import { Icon } from './components/Icon';
 import { applyTheme, useSettings } from './lib/settings';
 
+const TABS = [
+  ['/', 'dumbbell', 'Workout'],
+  ['/exercises', 'list', 'Exercises'],
+  ['/history', 'calendar', 'History'],
+  ['/stats', 'chart', 'Stats'],
+  ['/settings', 'settings', 'Settings'],
+] as const;
+
+// Same matching as NavLink: exact for "/", otherwise the path or any sub-path.
+const tabIndex = (path: string) =>
+  TABS.findIndex(([to]) => (to === '/' ? path === '/' : path === to || path.startsWith(to + '/')));
+
 export default function App() {
   const active = useLiveQuery(() => db.workouts.filter((w) => w.endedAt == null).count(), []);
   const location = useLocation();
+  const tab = tabIndex(location.pathname);
   const { animations, theme } = useSettings();
   const settingsLoaded = useLiveQuery(() => db.settings.count(), []) !== undefined;
   useEffect(() => {
@@ -53,28 +66,15 @@ export default function App() {
           </Routes>
         </div>
       </main>
-      <nav className="tabbar">
-        <NavLink to="/" end>
-          <Icon name="dumbbell" />
-          <span>Workout</span>
-          {!!active && <i className="dot" />}
-        </NavLink>
-        <NavLink to="/exercises">
-          <Icon name="list" />
-          <span>Exercises</span>
-        </NavLink>
-        <NavLink to="/history">
-          <Icon name="calendar" />
-          <span>History</span>
-        </NavLink>
-        <NavLink to="/stats">
-          <Icon name="chart" />
-          <span>Stats</span>
-        </NavLink>
-        <NavLink to="/settings">
-          <Icon name="settings" />
-          <span>Settings</span>
-        </NavLink>
+      <nav className="tabbar" style={{ '--tab': tab } as CSSProperties}>
+        {tab >= 0 && <i className="tab-pill" aria-hidden />}
+        {TABS.map(([to, icon, label]) => (
+          <NavLink key={to} to={to} end={to === '/'}>
+            <Icon name={icon} />
+            <span>{label}</span>
+            {to === '/' && !!active && <i className="dot" />}
+          </NavLink>
+        ))}
       </nav>
     </div>
   );
