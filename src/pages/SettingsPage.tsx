@@ -14,7 +14,8 @@ import {
 } from '../lib/backup';
 import { Sheet } from '../components/Sheet';
 import { formatDate, relativeDays } from '../lib/format';
-import { resolveTheme, setSetting, THEME_SCHEDULE, THEMES, useSettings, type ThemeChoice } from '../lib/settings';
+import { resolveTheme, setSetting, THEME_SCHEDULE, THEMES, useSettings, type ThemeChoice, type ThemeName } from '../lib/settings';
+import { Icon } from '../components/Icon';
 import { isIOS, isStandalone } from '../lib/device';
 import { searchYouTubeShorts } from '../lib/video';
 import { DEFAULT_BAR } from '../lib/progression';
@@ -25,6 +26,73 @@ import { Help } from '../components/Help';
 import { Collapse } from '../components/Collapse';
 
 const themeLabel = (key: string) => THEMES.find((t) => t.key === key)?.label ?? key;
+
+/** Main colours (background, surface, text) and accent colour of a theme as two glossy chips. */
+function Palette({ theme }: { theme: ThemeName }) {
+  const t = THEMES.find((x) => x.key === theme) ?? THEMES[0];
+  const accent = t.accent.length > 1 ? `linear-gradient(90deg, ${t.accent.join(', ')})` : t.accent[0];
+  return (
+    <span className="palette" aria-hidden>
+      <span className="pal-chip">
+        {t.main.map((c) => (
+          <i key={c} style={{ background: c }} />
+        ))}
+      </span>
+      <span className="pal-chip accent" style={{ background: accent }} />
+    </span>
+  );
+}
+
+/** A row showing the current theme that expands into every theme with its main and accent colours. */
+function ThemePicker({ value }: { value: ThemeChoice }) {
+  const [open, setOpen] = useState(false);
+  const now = resolveTheme(value);
+  const options: { key: ThemeChoice; label: string }[] = [{ key: 'auto', label: 'Auto' }, ...THEMES];
+  return (
+    <div className="field">
+      Theme
+      <button className={`theme-row theme-current ${open ? 'open' : ''}`} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className={`theme-tile sw-${now}`} />
+        <strong>{value === 'auto' ? `Auto · ${themeLabel(now)}` : themeLabel(now)}</strong>
+        <Palette theme={now} />
+        <Icon name="down" size={18} />
+      </button>
+      <Collapse open={open}>
+        <div className="theme-list" role="radiogroup" aria-label="Theme">
+          <div className="theme-row theme-legend" aria-hidden>
+            <span />
+            <span />
+            <span className="palette">
+              <span className="pal-chip">Main</span>
+              <span className="pal-chip accent">Accent</span>
+            </span>
+            <span />
+          </div>
+          {options.map((o) => {
+            const shown = o.key === 'auto' ? now : o.key;
+            const on = value === o.key;
+            return (
+              <button key={o.key} className={`theme-row ${on ? 'on' : ''}`} role="radio" aria-checked={on} onClick={() => setSetting('theme', o.key)}>
+                <span className={`theme-tile sw-${shown}`} />
+                <strong>
+                  {o.label}
+                  {o.key === 'auto' && <span className="small muted">Time of day</span>}
+                </strong>
+                <Palette theme={shown} />
+                <span className="theme-check">{on && <Icon name="check" size={18} />}</span>
+              </button>
+            );
+          })}
+          {value === 'auto' && (
+            <p className="small muted theme-schedule">
+              {THEME_SCHEDULE.map(([h, t]) => `${themeLabel(t)} ${String(h).padStart(2, '0')}:00`).join(' · ')}
+            </p>
+          )}
+        </div>
+      </Collapse>
+    </div>
+  );
+}
 
 export default function SettingsPage() {
   const s = useSettings();
@@ -126,26 +194,7 @@ export default function SettingsPage() {
       )}
 
       <section className="card form">
-        <label>
-          Theme
-          <div className="theme-pick">
-            <select value={s.theme} onChange={(e) => setSetting('theme', e.target.value as ThemeChoice)}>
-              <option value="auto">Auto (time of day)</option>
-              {THEMES.map((t) => (
-                <option key={t.key} value={t.key}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
-            <span className={`theme-preview sw-${resolveTheme(s.theme)}`} aria-hidden />
-          </div>
-          {s.theme === 'auto' && (
-            <span className="small muted">
-              Now {themeLabel(resolveTheme(s.theme))}.{' '}
-              {THEME_SCHEDULE.map(([h, t]) => `${themeLabel(t)} ${String(h).padStart(2, '0')}:00`).join(', ')}.
-            </span>
-          )}
-        </label>
+        <ThemePicker value={s.theme} />
         <label>
           Weight unit
           <Seg>

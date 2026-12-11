@@ -19,15 +19,18 @@ export interface Settings {
 }
 
 export type ThemeName = 'classic' | 'glass' | 'dawn' | 'sunrise' | 'midday' | 'sunset' | 'dusk';
-/** `color` is the top of the sky, used for the phone's status bar. */
-export const THEMES: { key: ThemeName; label: string; color: string }[] = [
-  { key: 'classic', label: 'Classic (dark)', color: '#000000' },
-  { key: 'glass', label: 'Liquid Glass', color: '#0b0b16' },
-  { key: 'dawn', label: 'Dawn', color: '#0b1026' },
-  { key: 'sunrise', label: 'Sunrise', color: '#ffd6a5' },
-  { key: 'midday', label: 'Midday', color: '#5fb4ff' },
-  { key: 'sunset', label: 'Sunset', color: '#170d2b' },
-  { key: 'dusk', label: 'Dusk', color: '#05070f' },
+/**
+ * `color` is the top of the sky, used for the phone's status bar.
+ * `main` (background, surface, text) and `accent` are shown in the theme picker; keep them in step with styles.css.
+ */
+export const THEMES: { key: ThemeName; label: string; color: string; main: string[]; accent: string[] }[] = [
+  { key: 'classic', label: 'Classic (dark)', color: '#000000', main: ['#000000', '#2c2c2e', '#ffffff'], accent: ['#ff9f0a'] },
+  { key: 'glass', label: 'Liquid Glass', color: '#0b0b16', main: ['#0b0b16', '#5e5ce6', '#ffffff'], accent: ['#4aa3ff', '#0a7aff'] },
+  { key: 'dawn', label: 'Dawn', color: '#0b1026', main: ['#0b1026', '#4a3f7a', '#eef0ff'], accent: ['#ffd1dc', '#f4a6b8', '#b79cff'] },
+  { key: 'sunrise', label: 'Sunrise', color: '#ffd6a5', main: ['#fff1e0', '#ffd6a5', '#2b1a12'], accent: ['#ff9a3c', '#f2662c', '#e84a6f'] },
+  { key: 'midday', label: 'Midday', color: '#5fb4ff', main: ['#eaf6ff', '#5fb4ff', '#0e2236'], accent: ['#ffd166', '#ffb703', '#fb8500'] },
+  { key: 'sunset', label: 'Sunset', color: '#170d2b', main: ['#170d2b', '#6b1f5c', '#fff3ec'], accent: ['#ffb347', '#ff7f50', '#ff4f81'] },
+  { key: 'dusk', label: 'Dusk', color: '#05070f', main: ['#05070f', '#1d2457', '#e9ecff'], accent: ['#9be7ff', '#7aa2ff', '#a78bfa'] },
 ];
 
 /** A fixed theme, or 'auto' to follow the time of day. */

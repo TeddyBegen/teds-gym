@@ -799,9 +799,52 @@ html[data-motion='off'] *, html[data-motion='off'] *::before, html[data-motion='
     linear-gradient(180deg, #05070f 0%, #0c1530 35%, #1d2457 65%, #3f2a6b 88%, #6b3a7a 100%);
 }
 
-.theme-pick { display: flex; gap: 10px; align-items: center; }
-.theme-pick select { flex: 1; }
-.theme-preview { width: 44px; height: 44px; flex: none; border-radius: 10px; border: 1px solid var(--border); }
+/* Theme picker: a glossy row that expands into every theme with its main and accent colours. */
+.theme-row {
+  display: grid; grid-template-columns: 40px 1fr auto 18px; gap: 12px; align-items: center; width: 100%;
+  padding: 10px 12px; border-radius: 14px; border: 1px solid transparent; background: transparent;
+  color: var(--text); font: inherit; text-align: left; cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, transform 0.15s var(--press);
+}
+.theme-row:active { transform: scale(0.98); }
+.theme-row strong { display: flex; flex-direction: column; gap: 1px; font-size: 0.95rem; font-weight: 600; min-width: 0; }
+.theme-row strong .small { font-weight: 400; }
+.theme-current {
+  position: relative; overflow: hidden; background: var(--field); border-color: var(--border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+/* A band of light that sweeps across the row as it opens. */
+.theme-current::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; transform: translateX(-100%);
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.22) 50%, transparent 65%);
+}
+.theme-current.open::after { animation: theme-shine 0.9s var(--out); }
+@keyframes theme-shine { to { transform: translateX(100%); } }
+.theme-current > svg { color: var(--muted); transition: transform 0.32s var(--out); }
+.theme-current.open > svg { transform: rotate(180deg); }
+.theme-tile {
+  position: relative; width: 40px; height: 40px; border-radius: 11px; overflow: hidden;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+/* Gloss: a soft highlight over the top half, like a glazed icon. */
+.theme-tile::after, .pal-chip::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.06) 48%, transparent 52%);
+}
+.theme-list { display: flex; flex-direction: column; gap: 2px; padding-top: 8px; }
+.theme-list .theme-row.on { background: rgba(var(--accent-rgb), 0.12); border-color: rgba(var(--accent-rgb), 0.45); }
+.theme-check { color: var(--accent); display: grid; }
+.theme-legend { padding-block: 0; cursor: default; }
+.theme-legend .pal-chip { height: auto; box-shadow: none; background: none; font-size: 0.68rem; color: var(--muted); text-align: center; }
+.theme-legend .pal-chip::after { content: none; }
+.theme-schedule { margin: 6px 12px 0; }
+.palette { display: flex; gap: 6px; }
+.pal-chip {
+  position: relative; display: flex; width: 54px; height: 22px; border-radius: 999px; overflow: hidden;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+.pal-chip i { flex: 1; }
+.pal-chip.accent { width: 40px; }
 .sw-classic { background: linear-gradient(135deg, #000 55%, #ff9f0a 55%); }
 .sw-dawn { background: linear-gradient(180deg, #1b2350, #4a3f7a 50%, #e8a9a0); }
 .sw-sunrise { background: linear-gradient(180deg, #ffd6a5, #fff4e6 60%, #ffb067); }
