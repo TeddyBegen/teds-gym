@@ -366,7 +366,6 @@ section.card > .seg, section.card > .yt-results, section.card > .btn { margin-to
 .next-card { display: flex; flex-direction: column; gap: 8px; border-color: var(--accent); background: var(--surface); }
 .next-title { margin: 0; font-size: 1.25rem; }
 .next-reason { margin: -4px 0 0; }
-.next-inline { margin: 0; }
 .next-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .next-list li { display: flex; justify-content: space-between; gap: 8px; }
 .new-tag { margin-left: 6px; font-size: 0.7rem; padding: 1px 6px; border-radius: 6px; background: var(--surface-2); color: var(--accent); }

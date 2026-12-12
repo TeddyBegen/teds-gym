@@ -18,7 +18,6 @@ import {
 import { repMax, PR_LABEL } from '../lib/progression';
 import { fmtNum, formatDate, formatDurationShort, relativeDays } from '../lib/format';
 import { useSettings } from '../lib/settings';
-import { NextWorkoutCard } from '../components/NextWorkoutCard';
 import { Icon } from '../components/Icon';
 import { latestReport, usualWeek } from '../lib/report';
 import { startOfWeek as weekStartOf } from '../lib/analytics';
@@ -107,7 +106,6 @@ export default function StatsPage() {
         </Link>
       )}
 
-      <NextWorkoutCard />
 
       <section className="card">
         <div className="card-head">

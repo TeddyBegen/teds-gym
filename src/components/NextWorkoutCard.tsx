@@ -9,7 +9,7 @@ import { WeekPlanCard } from './WeekPlan';
 import { startOfWeek } from '../lib/analytics';
 
 /** "Do this next" card: the most neglected muscle groups and exercises to hit them. */
-export function NextWorkoutCard({ compact }: { compact?: boolean }) {
+export function NextWorkoutCard() {
   const navigate = useNavigate();
   const data = useLiveQuery(async () => {
     const [workouts, sets, exercises] = await Promise.all([db.workouts.toArray(), db.sets.toArray(), db.exercises.toArray()]);
@@ -27,8 +27,7 @@ export function NextWorkoutCard({ compact }: { compact?: boolean }) {
       <div className="eyebrow">Suggested next workout</div>
       <h2 className="next-title">{s.title}</h2>
       <p className="muted small next-reason">{s.reason}</p>
-      {!compact && (
-        <ul className="next-list">
+      <ul className="next-list">
           {s.items.map((it) => (
             <li key={it.name}>
               <span>{it.name}</span>
@@ -38,9 +37,7 @@ export function NextWorkoutCard({ compact }: { compact?: boolean }) {
               </span>
             </li>
           ))}
-        </ul>
-      )}
-      {compact && <p className="small next-inline">{s.items.map((i) => i.name).join(' · ')}</p>}
+      </ul>
       <button
         className="btn btn-accent btn-block"
         onClick={async () => {

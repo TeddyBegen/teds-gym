@@ -128,7 +128,7 @@ function StartScreen() {
       <RestoreCard />
       <BackupReminder />
       <ReportBanner />
-      <NextWorkoutCard compact />
+      <NextWorkoutCard />
 
       {thisWeek.length > 0 && (
         <div className="kpis">
