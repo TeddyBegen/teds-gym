@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Workout } from '../lib/db';
-import { addExerciseToWorkout, bodyweightIds, deleteWorkout, finishWorkout, isLogged, startWorkout } from '../lib/workout';
-import { defaultWorkoutName, formatDate, formatDuration, formatDurationShort } from '../lib/format';
+import { bodyweightIds, deleteWorkout, finishWorkout, isLogged, startWorkout } from '../lib/workout';
+import { defaultWorkoutName, formatDuration, formatDurationShort } from '../lib/format';
 import { WorkoutEditor } from '../components/WorkoutEditor';
 import { NextWorkoutCard } from '../components/NextWorkoutCard';
 import { ReportBanner } from '../components/ReportBanner';
@@ -107,16 +107,8 @@ function ActiveWorkout({ workout }: { workout: Workout }) {
 
 function StartScreen() {
   const recent = useLiveQuery(() => db.workouts.orderBy('startedAt').reverse().limit(8).toArray(), []);
-  const exercises = useLiveQuery(() => db.exercises.toArray(), []);
-  const names = new Map(exercises?.map((e) => [e.id, e.name]));
   const weekAgo = Date.now() - 7 * 86400000;
   const thisWeek = (recent ?? []).filter((w) => w.startedAt > weekAgo && w.endedAt);
-
-  async function repeat(w: Workout) {
-    const id = await startWorkout();
-    for (const exId of w.exerciseIds) await addExerciseToWorkout(id, exId);
-    if (w.name) await db.workouts.update(id, { name: w.name });
-  }
 
   return (
     <div className="page">
@@ -143,30 +135,6 @@ function StartScreen() {
             <div className="kpi-label">time trained</div>
           </div>
         </div>
-      )}
-
-      {!!recent?.length && (
-        <>
-          <h2 className="section-title">Repeat a recent workout</h2>
-          <ul className="list cards">
-            {recent
-              .filter((w) => w.endedAt && w.exerciseIds.length)
-              .map((w) => (
-                <li key={w.id} className="card repeat-card">
-                  <Link to={`/history/${w.id}`} className="row-main">
-                    <div className="row-title">{w.name || defaultWorkoutName(w.startedAt)}</div>
-                    <div className="row-sub">
-                      {formatDate(w.startedAt)} · {formatDurationShort(w.endedAt! - w.startedAt)}
-                    </div>
-                    <div className="row-sub">{w.exerciseIds.map((id) => names.get(id) ?? '?').join(', ')}</div>
-                  </Link>
-                  <button className="btn btn-small" onClick={() => repeat(w)}>
-                    <Icon name="repeat" size={16} /> Repeat
-                  </button>
-                </li>
-              ))}
-          </ul>
-        </>
       )}
 
       {recent?.length === 0 && (

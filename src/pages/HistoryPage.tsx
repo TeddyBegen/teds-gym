@@ -1,6 +1,8 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '../lib/db';
+import { db, type Workout } from '../lib/db';
+import { addExerciseToWorkout, startWorkout } from '../lib/workout';
+import { Icon } from '../components/Icon';
 import { defaultWorkoutName, formatDate, formatDurationShort } from '../lib/format';
 import { volume } from '../lib/stats';
 import { useSettings } from '../lib/settings';
@@ -8,6 +10,14 @@ import { variantLabel, variantOf } from '../lib/variations';
 
 export default function HistoryPage() {
   const { unit } = useSettings();
+  const navigate = useNavigate();
+
+  async function repeat(w: Workout) {
+    const id = await startWorkout();
+    for (const exId of w.exerciseIds) await addExerciseToWorkout(id, exId);
+    if (w.name) await db.workouts.update(id, { name: w.name });
+    navigate('/');
+  }
   const data = useLiveQuery(async () => {
     const workouts = (await db.workouts.orderBy('startedAt').reverse().toArray()).filter((w) => w.endedAt);
     const sets = await db.sets.toArray();
@@ -35,7 +45,7 @@ export default function HistoryPage() {
             {ws.map((w) => {
               const sets = data.sets.filter((s) => s.workoutId === w.id && s.done);
               return (
-                <li key={w.id}>
+                <li key={w.id} className="history-item">
                   <Link to={`/history/${w.id}`} className="card history-card">
                     <div className="history-top">
                       <strong>{w.name || defaultWorkoutName(w.startedAt)}</strong>
@@ -68,6 +78,11 @@ export default function HistoryPage() {
                       })}
                     </ul>
                   </Link>
+                  {w.exerciseIds.length > 0 && (
+                    <button className="btn btn-small" onClick={() => repeat(w)}>
+                      <Icon name="repeat" size={16} /> Repeat
+                    </button>
+                  )}
                 </li>
               );
             })}
