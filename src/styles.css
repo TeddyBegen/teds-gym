@@ -741,4 +741,5 @@ button, .btn, .chip, .tabbar a, .seg button { touch-action: manipulation; -webki
 .clip .chip { position: absolute; top: 4px; right: 4px; padding: 4px; }
 
 .history-item { position: relative; }
-.history-item > .btn { position: absolute; top: 42px; right: 12px; }
+.history-item > .btn { position: absolute; top: 44px; right: 14px; min-height: 28px; padding: 0 10px; font-size: 0.8rem; gap: 4px; }
+.history-item > .btn svg { width: 14px; height: 14px; }
