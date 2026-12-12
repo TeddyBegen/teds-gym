@@ -283,7 +283,7 @@ textarea { min-height: 72px; resize: vertical; }
 .yt-title { font-size: 0.85rem; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* Sheet */
-.sheet-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.45); display: flex; align-items: flex-end; justify-content: center; animation: fade 0.15s; }
+.sheet-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,0.5); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); display: flex; align-items: flex-end; justify-content: center; animation: fade 0.15s; }
 .sheet {
   width: 100%; max-width: 640px; max-height: 88dvh; display: flex; flex-direction: column;
   background: var(--sheet); border: 1px solid var(--border); border-bottom: none;
@@ -569,7 +569,7 @@ button, .btn, .chip, .tabbar a, .seg button { touch-action: manipulation; -webki
 .celebrate {
   position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; overflow-y: auto;
   padding: calc(env(safe-area-inset-top) + 24px) 20px calc(env(safe-area-inset-bottom) + 24px);
-  background: var(--overlay); animation: fade 0.2s;
+  background: var(--overlay); -webkit-backdrop-filter: blur(32px) saturate(150%); backdrop-filter: blur(32px) saturate(150%); animation: fade 0.2s;
 }
 .celebrate-body { position: relative; width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
 .celebrate-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; margin: 10px 0; }
@@ -673,8 +673,8 @@ button, .btn, .chip, .tabbar a, .seg button { touch-action: manipulation; -webki
   --border: rgba(255, 255, 255, 0.16); --text: #fff; --muted: rgba(235, 235, 245, 0.7);
   --accent: #4aa3ff; --accent-rgb: 74, 163, 255; --accent-ink: #04162e;
   --accent-fill: var(--accent);
-  --done: rgba(74, 163, 255, 0.16); --chrome: rgba(30, 30, 46, 0.42); --sheet: rgba(26, 26, 40, 0.72); --field: rgba(255, 255, 255, 0.08);
-  --overlay: rgba(8, 8, 18, 0.55); --seg-thumb: rgba(255, 255, 255, 0.24);
+  --done: rgba(74, 163, 255, 0.16); --chrome: rgba(30, 30, 46, 0.78); --sheet: rgba(26, 26, 40, 0.9); --field: rgba(255, 255, 255, 0.08);
+  --overlay: rgba(8, 8, 18, 0.8); --seg-thumb: rgba(255, 255, 255, 0.24);
   --glass-rim: rgba(255, 255, 255, 0.32); --glass-edge: rgba(255, 255, 255, 0.2);
   --card-border: var(--border); --seg-thumb: rgba(255, 255, 255, 0.24);
   --sky:
@@ -690,8 +690,8 @@ button, .btn, .chip, .tabbar a, .seg button { touch-action: manipulation; -webki
     --bg: #eef0f8; --surface: rgba(255, 255, 255, 0.62); --surface-2: rgba(120, 120, 150, 0.12);
     --border: rgba(60, 60, 100, 0.14); --text: #0b0b16; --muted: rgba(30, 30, 50, 0.62);
     --accent: #0a64d8; --accent-rgb: 10, 100, 216; --accent-ink: #fff;
-    --done: rgba(10, 100, 216, 0.12); --chrome: rgba(255, 255, 255, 0.5); --sheet: rgba(250, 250, 255, 0.78); --field: rgba(255, 255, 255, 0.75);
-    --overlay: rgba(240, 242, 250, 0.7); --seg-thumb: #fff;
+    --done: rgba(10, 100, 216, 0.12); --chrome: rgba(255, 255, 255, 0.82); --sheet: rgba(250, 250, 255, 0.92); --field: rgba(255, 255, 255, 0.75);
+    --overlay: rgba(240, 242, 250, 0.85); --seg-thumb: #fff;
     --danger: #ff3b30; --good: #248a3d; --warm: #c77700; --gold: #b8860b;
     --glass-rim: rgba(255, 255, 255, 0.9); --glass-edge: rgba(255, 255, 255, 0.75);
     --sky:
@@ -704,8 +704,9 @@ button, .btn, .chip, .tabbar a, .seg button { touch-action: manipulation; -webki
 }
 :root[data-theme="glass"] .tabbar,
 :root[data-theme="glass"] .sheet,
+:root[data-theme="glass"] .rest,
 :root[data-theme="glass"] .workout-head {
-  -webkit-backdrop-filter: blur(30px) saturate(190%); backdrop-filter: blur(30px) saturate(190%);
+  -webkit-backdrop-filter: blur(36px) saturate(190%); backdrop-filter: blur(36px) saturate(190%);
 }
 :root[data-theme="glass"] .tabbar,
 :root[data-theme="glass"] .sheet {
@@ -724,7 +725,7 @@ button, .btn, .chip, .tabbar a, .seg button { touch-action: manipulation; -webki
 
 /* Accessibility: frosted surfaces become solid, outlines get stronger. */
 @media (prefers-reduced-transparency: reduce) {
-  .tabbar, .workout-head, .sheet, .rest, .sheet-backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .tabbar, .workout-head, .sheet, .rest, .sheet-backdrop, .celebrate { -webkit-backdrop-filter: none; backdrop-filter: none; }
   :root[data-theme] { --chrome: var(--bg); }
   :root[data-theme="glass"] { --surface: var(--bg); --sheet: var(--bg); }
 }

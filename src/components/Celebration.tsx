@@ -78,7 +78,7 @@ export function Celebration({
         {!!prs?.length && (
           <div className="pr-list">
             <div className="pr-title">
-              New personal records ({prs.length})
+              New personal records
             </div>
             {prs.slice(0, 5).map((p, i) => (
               <div key={p.set.id} className="pr-item" style={{ animationDelay: `${1100 + i * 120}ms` }}>
