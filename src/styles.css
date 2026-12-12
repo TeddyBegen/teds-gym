@@ -740,5 +740,5 @@ button, .btn, .chip, .tabbar a, .seg button { touch-action: manipulation; -webki
 .clip video { width: 100%; border-radius: 10px; background: #000; display: block; }
 .clip .chip { position: absolute; top: 4px; right: 4px; padding: 4px; }
 
-.history-item { display: flex; flex-direction: column; gap: 8px; }
-.history-item > .btn { align-self: flex-end; }
+.history-item { position: relative; }
+.history-item > .btn { position: absolute; top: 42px; right: 12px; }
