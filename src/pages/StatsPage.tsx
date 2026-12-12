@@ -92,13 +92,15 @@ export default function StatsPage() {
 
       {report && (
         <Link to={`/report?w=${report.weekStart}`} className="card report-banner">
-          <span className="report-emoji">📊</span>
+          <span className="report-icon">
+            <Icon name="chart" size={22} />
+          </span>
           <span>
             <strong>Weekly report</strong>
             <span className="muted small">
               {' '}
               {new Date(report.weekStart).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} week ·{' '}
-              {report.allGood ? 'every muscle hit ✓' : `${report.lacking.map((m) => m.muscle).join(', ')} fell short`}
+              {report.allGood ? 'every muscle hit' : `${report.lacking.map((m) => m.muscle).join(', ')} fell short`}
             </span>
           </span>
           <Icon name="chevronRight" />
@@ -226,7 +228,7 @@ export default function StatsPage() {
 
       {prs.length > 0 && (
         <section className="card">
-          <h2 className="section-title flush">🏆 PRs · last 30 days ({prs.length})</h2>
+          <h2 className="section-title flush">PRs · last 30 days ({prs.length})</h2>
           <ul className="list">
             {prs.slice(0, 15).map((p) => (
               <li key={p.set.id} className="pr-row">

@@ -27,7 +27,9 @@ export function BackupReminder() {
   return (
     <section className="card backup-card">
       <div className="backup-head">
-        <span className="report-emoji">💾</span>
+        <span className="report-icon">
+          <Icon name="save" size={22} />
+        </span>
         <div>
           <strong>Back up your workouts</strong>
           <div className="muted small">

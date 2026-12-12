@@ -125,7 +125,7 @@ export default function DiscoverPage() {
                       <img src={r.thumbnail} alt="" loading="lazy" className={mode === 'explained' ? 'wide' : ''} />
                       <div className="yt-meta">
                         <div className="yt-title">{r.title}</div>
-                        <div className="muted small">{r.science && <span className="sci-badge">🔬 Science-based</span>}{r.channel}</div>
+                        <div className="muted small">{r.science && <span className="sci-badge">Science-based</span>}{r.channel}</div>
                       </div>
                     </button>
                   ))}
@@ -160,7 +160,7 @@ export default function DiscoverPage() {
                   <div className="row-sub">
                     {c.muscle}
                     {c.equipment ? ` · ${c.equipment}` : ''}
-                    {own && <span className="in-list"> · ✓ In your list</span>}
+                    {own && <span className="in-list"> · In your list</span>}
                   </div>
                 </div>
               </button>

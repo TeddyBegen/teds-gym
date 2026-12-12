@@ -44,7 +44,7 @@ export function generateDemoData(now = Date.now(), sessions = 10, days = 14, see
       }
     }
     if (i === 2) workout.notes = 'Slept badly, kept it light-ish.';
-    if (i === 7) workout.notes = 'Felt strong today 💪';
+    if (i === 7) workout.notes = 'Felt strong today';
     workout.endedAt = t + 5 * 60000;
     data.workouts.push(workout);
   }

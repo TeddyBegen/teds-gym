@@ -26,10 +26,10 @@ import { Collapse } from '../components/Collapse';
 
 const themeLabel = (key: string) => THEMES.find((t) => t.key === key)?.label ?? key;
 
-/** Main colours (background, surface, text) and accent colour of a theme as two glossy chips. */
+/** Main colours (background, surface, text) and accent colour of a theme as two flat chips. */
 function Palette({ theme }: { theme: ThemeName }) {
   const t = THEMES.find((x) => x.key === theme) ?? THEMES[0];
-  const accent = t.accent.length > 1 ? `linear-gradient(90deg, ${t.accent.join(', ')})` : t.accent[0];
+  const accent = t.accent[0];
   return (
     <span className="palette" aria-hidden>
       <span className="pal-chip">
@@ -103,9 +103,9 @@ export default function SettingsPage() {
     setKeyStatus('Testing…');
     try {
       const r = await searchYouTubeShorts('bench press', s.youtubeApiKey);
-      setKeyStatus(`✅ Works! Found ${r.length} videos. Exercises without a video will now get one automatically.`);
+      setKeyStatus(`API key works. Found ${r.length} videos. Exercises without a video will now get one automatically.`);
     } catch (e) {
-      setKeyStatus(`❌ ${(e as Error).message}`);
+      setKeyStatus((e as Error).message);
     }
   }
 
@@ -125,7 +125,7 @@ export default function SettingsPage() {
     if (!file) return;
     setMsg('');
     void saveBackupFile(file).then((r) => {
-      if (r === 'saved') setMsg('Backup saved ✓');
+      if (r === 'saved') setMsg('Backup saved');
       if (r === 'failed') setMsg("The share sheet didn't open. Try again, or tap “Copy as text” and paste it into Notes.");
     });
   }
@@ -134,7 +134,7 @@ export default function SettingsPage() {
     if (!file) return;
     try {
       await copyBackupText(file);
-      setMsg('Backup copied ✓ Paste it into a note or message to keep it safe.');
+      setMsg('Backup copied. Paste it into a note or message to keep it safe.');
     } catch {
       setMsg("Couldn't access the clipboard.");
     }
@@ -168,7 +168,7 @@ export default function SettingsPage() {
     try {
       const r = await importBackup(pending.data, mode);
       setMsg(
-        `Restored ${r.workouts} workouts and ${r.sets} sets ✓` +
+        `Restored ${r.workouts} workouts and ${r.sets} sets.` +
           (r.skipped ? ` (skipped ${r.skipped} unfinished workout because one is in progress here)` : ''),
       );
     } catch (e) {
@@ -269,7 +269,7 @@ export default function SettingsPage() {
               if (!confirm('Replace the data in this browser with demo data?')) return;
               const d = generateDemoData();
               await importBackup({ app: 'teds-gym', version: 1, exportedAt: new Date().toISOString(), settings: [], ...d }, 'replace');
-              setMsg('Demo data loaded ✓');
+              setMsg('Demo data loaded');
             }}
           >
             Load demo data

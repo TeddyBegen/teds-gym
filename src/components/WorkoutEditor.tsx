@@ -169,7 +169,7 @@ function ExerciseBlock({
       const s = sets.find((x) => x.id === id);
       if (s && onPR) {
         haptic([30, 50, 30, 50, 60]);
-        onPR(`🏆 New PR! ${exercise.name}: ${fmtNum(s.weight)} ${unit} × ${fmtNum(s.reps)} (${kinds.map((k, i) => (i ? PR_LABEL[k].charAt(0).toLowerCase() + PR_LABEL[k].slice(1) : PR_LABEL[k])).join(', ')})`);
+        onPR(`New personal record: ${exercise.name}, ${fmtNum(s.weight)} ${unit} × ${fmtNum(s.reps)} (${kinds.map((k, i) => (i ? PR_LABEL[k].charAt(0).toLowerCase() + PR_LABEL[k].slice(1) : PR_LABEL[k])).join(', ')})`);
       }
     }
   });
@@ -211,7 +211,7 @@ function ExerciseBlock({
           ) : (
             <div className="last-line muted">First time — no history yet</div>
           )}
-          {prevNote && <div className="last-note">📝 {prevNote}</div>}
+          {prevNote && <div className="last-note">{prevNote}</div>}
         </div>
         <button
           className={`icon-btn ${exercise.videos.length ? 'accent' : ''}`}
@@ -387,7 +387,7 @@ function SetRow({
       <div data-set={set.id} className={`set-row ${set.done ? 'done' : ''} ${set.warmup ? 'warmup' : ''} ${pop}`}>
         <button className="set-num" onClick={() => setMenu(!menu)} aria-label="Set options: warm-up, effort, note">
           {label}
-          {pr && <span className="pr-badge" title={pr.map((k) => PR_LABEL[k]).join(', ')}>🏆</span>}
+          {pr && <span className="pr-badge" title={pr.map((k) => PR_LABEL[k]).join(', ')}>PR</span>}
         </button>
         <button
           className="prev"
@@ -432,7 +432,7 @@ function SetRow({
 
       <Collapse open={!!(set.rpe || set.note || pr) && !menu}>
         <div className="set-meta" onClick={() => setMenu(true)}>
-          {pr && <span className="pr-text">🏆 {pr.map((k) => PR_LABEL[k]).join(' · ')}</span>}
+          {pr && <span className="pr-text">{`PR · ${pr.map((k) => PR_LABEL[k]).join(' · ')}`}</span>}
           {set.rpe && <span className="rpe">RPE {set.rpe}</span>}
           {set.note && <span className="muted">{set.note}</span>}
         </div>

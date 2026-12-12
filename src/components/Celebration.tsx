@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Workout, type WorkoutSet } from '../lib/db';
@@ -6,8 +6,7 @@ import { volume } from '../lib/stats';
 import { findPRs, PR_LABEL, type PRKind } from '../lib/progression';
 import { haptic } from '../lib/fx';
 import { useCountUp } from '../lib/useCountUp';
-import { fmtNum } from '../lib/format';
-import { Icon } from './Icon';
+import { fmtNum, formatDate } from '../lib/format';
 
 /** Records set in this workout, compared with every earlier session of each exercise. */
 async function workoutPRs(workout: Workout): Promise<{ set: WorkoutSet; kinds: PRKind[] }[]> {
@@ -24,8 +23,6 @@ async function workoutPRs(workout: Workout): Promise<{ set: WorkoutSet; kinds: P
   }
   return out;
 }
-
-const CHEERS = ['Beast mode! 🦍', 'Crushed it! 💥', 'Gains secured 💪', 'Absolute unit 🏋️', 'Another one in the bank 🏦'];
 
 /** Full-screen "workout complete" moment shown right after finishing. */
 export function Celebration({
@@ -46,7 +43,6 @@ export function Celebration({
     () => db.workouts.where('startedAt').above(Date.now() - 7 * 86400000).filter((w) => !!w.endedAt).count(),
     [],
   );
-  const cheer = useMemo(() => CHEERS[(Math.random() * CHEERS.length) | 0], []);
 
   const minutes = useCountUp(Math.round(((workout.endedAt ?? Date.now()) - workout.startedAt) / 60000), 900, 250);
   const setCount = useCountUp(done.length, 900, 400);
@@ -60,16 +56,9 @@ export function Celebration({
 
   return createPortal(
     <div className="celebrate" role="dialog" aria-modal="true" aria-label="Workout complete">
-      <div className="celebrate-glow" />
       <div className="celebrate-body">
-        <div className="trophy-wrap">
-          <span className="trophy-ring" />
-          <span className="trophy">
-            <Icon name="trophy" size={56} />
-          </span>
-        </div>
-        <div className="eyebrow">Workout complete</div>
-        <h1 className="cheer">{cheer}</h1>
+        <div className="eyebrow">{workout.name || formatDate(workout.startedAt)}</div>
+        <h1>Workout complete</h1>
 
         <div className="celebrate-stats">
           <div className="cstat" style={{ animationDelay: '250ms' }}>
@@ -89,7 +78,7 @@ export function Celebration({
         {!!prs?.length && (
           <div className="pr-list">
             <div className="pr-title">
-              🏆 {prs.length} new personal record{prs.length > 1 ? 's' : ''}
+              New personal records ({prs.length})
             </div>
             {prs.slice(0, 5).map((p, i) => (
               <div key={p.set.id} className="pr-item" style={{ animationDelay: `${1100 + i * 120}ms` }}>
@@ -105,7 +94,7 @@ export function Celebration({
 
         {!!weekCount && (
           <p className="muted week-line">
-            🔥 {weekCount} workout{weekCount > 1 ? 's' : ''} in the last 7 days
+            {weekCount} workout{weekCount > 1 ? 's' : ''} in the last 7 days
           </p>
         )}
 

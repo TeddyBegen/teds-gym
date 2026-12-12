@@ -202,7 +202,7 @@ export function ExercisePreview({
           </button>
         </div>
       )}
-      {added && !existing && <p className="small">Added ✓</p>}
+      {added && !existing && <p className="small">Added</p>}
     </Sheet>
   );
 }

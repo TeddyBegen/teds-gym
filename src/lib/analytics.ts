@@ -341,7 +341,7 @@ export function insights(data: Data, now = Date.now(), opts: { skipNeglected?: b
   const thisWeek = finished.filter((w) => w.startedAt >= now - 7 * DAY).length;
   if (thisWeek === 0) out.push({ tone: 'warn', title: 'No workouts in the last 7 days', detail: 'Even one short session keeps your progress going.' });
   else if (thisWeek < 3) out.push({ tone: 'tip', title: `${thisWeek} workout${thisWeek > 1 ? 's' : ''} in the last 7 days`, detail: 'Training each muscle about twice a week (3–4 sessions) tends to build strength and size faster.' });
-  else out.push({ tone: 'good', title: `${thisWeek} workouts in the last 7 days 💪`, detail: 'Great consistency. Keep it up.' });
+  else out.push({ tone: 'good', title: `${thisWeek} workouts in the last 7 days`, detail: 'Training each muscle about twice a week (3–4 sessions) tends to build strength and size faster.' });
 
   const needs = muscleNeeds(data, now);
   const neglected = opts.skipNeglected ? [] : needs.filter((n) => n.daysSince > 7 || n.done < n.target / 2);
@@ -368,7 +368,7 @@ export function insights(data: Data, now = Date.now(), opts: { skipNeglected?: b
   }
   const upper = push + pull;
   if (upper >= 12 && wk.Legs + wk.Glutes < upper * 0.4)
-    out.push({ tone: 'tip', title: 'Upper body is getting most of the work', detail: `Last 4 weeks: ${fmt(upper)} upper vs ${fmt(wk.Legs + wk.Glutes)} leg/glute sets. Don't skip leg day!`, muscle: 'Legs' });
+    out.push({ tone: 'tip', title: 'Upper body is getting most of the work', detail: `Last 4 weeks: ${fmt(upper)} upper vs ${fmt(wk.Legs + wk.Glutes)} leg/glute sets.`, muscle: 'Legs' });
 
   const trends = exerciseTrends(data, now);
   const stalled = trends.filter((t) => t.status === 'stalled');
@@ -391,7 +391,7 @@ export function insights(data: Data, now = Date.now(), opts: { skipNeglected?: b
   }
 
   const recentPRs = prTimeline(data).filter((p) => p.date >= now - 7 * DAY);
-  if (recentPRs.length) out.push({ tone: 'good', title: `${recentPRs.length} PR${recentPRs.length > 1 ? 's' : ''} this week 🏆`, detail: [...new Set(recentPRs.map((p) => p.label))].slice(0, 4).join(', ') });
+  if (recentPRs.length) out.push({ tone: 'good', title: `${recentPRs.length} PR${recentPRs.length > 1 ? 's' : ''} this week`, detail: [...new Set(recentPRs.map((p) => p.label))].slice(0, 4).join(', ') });
 
   return out;
 }

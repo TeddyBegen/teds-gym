@@ -2,8 +2,6 @@ import { useEffect, useState } from 'react';
 import { formatDuration } from '../lib/format';
 import { alertDone } from '../lib/device';
 
-const GO_WORDS = ['GO!', "Let's go!", 'Lift time!', 'Next set!'];
-
 export function RestTimer({
   endsAt,
   total,
@@ -17,7 +15,6 @@ export function RestTimer({
 }) {
   const [now, setNow] = useState(Date.now());
   const [phase, setPhase] = useState<'run' | 'go' | 'out'>('run');
-  const [goWord] = useState(() => GO_WORDS[(Math.random() * GO_WORDS.length) | 0]);
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(t);
@@ -67,7 +64,7 @@ export function RestTimer({
           </button>
         </>
       ) : (
-        <strong className="rest-go">💪 {goWord}</strong>
+        <strong className="rest-go">Next set</strong>
       )}
     </div>
   );

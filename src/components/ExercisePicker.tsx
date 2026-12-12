@@ -9,7 +9,7 @@ import { Sheet } from './Sheet';
 import { Icon } from './Icon';
 import { useNavigate } from 'react-router-dom';
 
-const FAV = '★ Favorites';
+const FAV = 'Favorites';
 
 export function ExercisePicker({
   open,

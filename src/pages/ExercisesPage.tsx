@@ -9,7 +9,7 @@ import { useSettings } from '../lib/settings';
 import { Icon } from '../components/Icon';
 import { ExerciseForm } from '../components/ExerciseForm';
 
-const FAV = '★ Favorites';
+const FAV = 'Favorites';
 
 export default function ExercisesPage() {
   const [q, setQ] = useState('');

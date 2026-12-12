@@ -64,8 +64,8 @@ export default function ReportPage() {
           </div>
 
           <section className="card">
-            <h2 className="section-title flush">📈 Improvements</h2>
-            {report.prs.length === 0 && report.gains.length === 0 && <p className="muted small">No new records this week. Consistency still counts!</p>}
+            <h2 className="section-title flush">Improvements</h2>
+            {report.prs.length === 0 && report.gains.length === 0 && <p className="muted small">No new records this week.</p>}
             {report.gains.length > 0 && (
               <ul className="list">
                 {report.gains.map((g) => (
@@ -85,7 +85,7 @@ export default function ReportPage() {
             )}
             {report.prs.length > 0 && (
               <p className="small">
-                🏆 {report.prs.length} PR{report.prs.length > 1 ? 's' : ''}:{' '}
+                {report.prs.length} PR{report.prs.length > 1 ? 's' : ''}:{' '}
                 {report.prs
                   .slice(0, 6)
                   .map((p) => `${p.label}${fmtNum(p.set.weight)}×${fmtNum(p.set.reps)} (${PR_LABEL[p.kinds[0]].toLowerCase()})`)
@@ -96,7 +96,7 @@ export default function ReportPage() {
 
           <section className="card">
             <h2 className="section-title flush">
-              💪 Muscle groups{' '}
+              Muscle groups{' '}
               <Help>
                 {report.usual
                   ? `Compared with your usual week (average of the ${report.usual.weeks} weeks before).`
@@ -107,7 +107,7 @@ export default function ReportPage() {
               {report.muscles.map((m) => (
                 <li key={m.muscle} className={m.status}>
                   <div className="mr-head">
-                    <span className="mr-icon">{m.status === 'ok' ? '✓' : m.status === 'low' ? '!' : '✕'}</span>
+                    <span className="mr-icon"><Icon name={m.status === 'ok' ? 'check' : m.status === 'low' ? 'alert' : 'x'} size={12} /></span>
                     <strong>{m.muscle}</strong>
                     <span className="muted small mr-nums">
                       {fmtNum(Math.round(m.sets * 10) / 10)} sets · {m.freq}×
@@ -135,7 +135,7 @@ export default function ReportPage() {
           </section>
 
           <section className="card">
-            <h2 className="section-title flush">🗓 Plan for next week</h2>
+            <h2 className="section-title flush">Plan for next week</h2>
             <p className="muted small">
               {report.allGood
                 ? 'You hit every muscle group as usual. No changes needed. Repeat your routine:'

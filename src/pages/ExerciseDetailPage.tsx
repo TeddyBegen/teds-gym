@@ -332,7 +332,7 @@ export default function ExerciseDetailPage() {
                     <span className="var-tag">{variantLabel(variantOf(h.workout, exercise.id))}</span>
                   )}
                   {h.workout.exerciseNotes?.[exercise.id] && (
-                    <div className="last-note">📝 {h.workout.exerciseNotes[exercise.id]}</div>
+                    <div className="last-note">{h.workout.exerciseNotes[exercise.id]}</div>
                   )}
                   <table className="hist-table">
                     <tbody>
