@@ -23,9 +23,10 @@ export default function HistoryDetailPage() {
   const [editTimes, setEditTimes] = useState(false);
   const [params, setParams] = useSearchParams();
   const workout = useLiveQuery(async () => (await db.workouts.get(id!)) ?? null, [id]);
-  const sets = useLiveQuery(() => db.sets.where('workoutId').equals(id!).toArray(), [id]) ?? [];
+  const sets = useLiveQuery(() => db.sets.where('workoutId').equals(id!).toArray(), [id]);
 
-  if (workout === undefined) return null;
+  // Render once both queries land so the page eases in whole instead of popping in piece by piece.
+  if (workout === undefined || sets === undefined) return null;
   if (workout === null) return <div className="page muted">Workout not found.</div>;
   const done = sets.filter((s) => s.done);
   const duration = (workout.endedAt ?? Date.now()) - workout.startedAt;
