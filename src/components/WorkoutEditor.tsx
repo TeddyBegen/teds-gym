@@ -27,6 +27,7 @@ import { WorkoutRecs } from './WorkoutRecs';
 import { useAllData } from '../lib/useData';
 import { Help } from './Help';
 import { Collapse } from './Collapse';
+import { Clips } from './Clips';
 
 type Unit = 'kg' | 'lb';
 
@@ -458,6 +459,7 @@ function SetRow({
             defaultValue={set.note ?? ''}
             onChange={(e) => update({ note: e.target.value || undefined })}
           />
+          <Clips exerciseId={set.exerciseId} setId={set.id} />
           <div className="chips">
             <button className="chip" onClick={() => update({ warmup: !set.warmup })}>
               {set.warmup ? 'Mark as working set' : 'Mark as warm-up'}

@@ -77,7 +77,8 @@ export default function ExerciseDetailPage() {
   async function remove() {
     const used = await db.sets.where('exerciseId').equals(exercise!.id).count();
     if (!confirm(used ? `Delete ${exercise!.name} and its ${used} logged sets?` : `Delete ${exercise!.name}?`)) return;
-    await db.transaction('rw', db.exercises, db.sets, db.workouts, async () => {
+    await db.transaction('rw', db.exercises, db.sets, db.workouts, db.clips, async () => {
+      await db.clips.where('exerciseId').equals(exercise!.id).delete();
       await db.sets.where('exerciseId').equals(exercise!.id).delete();
       await db.workouts.toCollection().modify((w) => {
         w.exerciseIds = w.exerciseIds.filter((x) => x !== exercise!.id);

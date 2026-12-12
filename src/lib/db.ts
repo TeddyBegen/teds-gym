@@ -60,6 +60,17 @@ export interface WorkoutSet {
   performedAt: number;
 }
 
+/** A video the user recorded or picked for an exercise. Stored only in this browser's IndexedDB (not in backups). */
+export interface Clip {
+  id: string;
+  exerciseId: string;
+  file: Blob;
+  name: string;
+  /** Set it was attached to, if any. */
+  setId?: string;
+  createdAt: number;
+}
+
 export interface Setting {
   key: string;
   value: unknown;
@@ -70,6 +81,7 @@ export const db = new Dexie('teds-gym') as Dexie & {
   workouts: EntityTable<Workout, 'id'>;
   sets: EntityTable<WorkoutSet, 'id'>;
   settings: EntityTable<Setting, 'key'>;
+  clips: EntityTable<Clip, 'id'>;
 };
 
 db.version(1).stores({
@@ -78,6 +90,8 @@ db.version(1).stores({
   sets: 'id, workoutId, exerciseId, [exerciseId+performedAt], [workoutId+exerciseId]',
   settings: 'key',
 });
+
+db.version(2).stores({ clips: 'id, exerciseId' });
 
 db.on('populate', async (tx) => {
   const now = Date.now();

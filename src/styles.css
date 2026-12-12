@@ -732,3 +732,9 @@ button, .btn, .chip, .tabbar a, .seg button { touch-action: manipulation; -webki
 @media (prefers-contrast: more) {
   :root[data-theme] { --card-border: var(--muted); --border: var(--muted); }
 }
+
+.clips { display: flex; flex-direction: column; gap: 8px; }
+.clip-row { display: flex; gap: 8px; overflow-x: auto; }
+.clip { position: relative; flex: none; width: 140px; }
+.clip video { width: 100%; border-radius: 10px; background: #000; display: block; }
+.clip .chip { position: absolute; top: 4px; right: 4px; padding: 4px; }
