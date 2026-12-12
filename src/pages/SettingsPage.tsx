@@ -15,7 +15,7 @@ import {
 } from '../lib/backup';
 import { Sheet } from '../components/Sheet';
 import { formatDate, relativeDays } from '../lib/format';
-import { resolveTheme, setSetting, THEME_SCHEDULE, THEMES, useSettings, type ThemeChoice, type ThemeName } from '../lib/settings';
+import { setSetting, THEMES, useSettings, type ThemeName } from '../lib/settings';
 import { Icon } from '../components/Icon';
 import { isIOS, isStandalone } from '../lib/device';
 import { searchYouTubeShorts } from '../lib/video';
@@ -43,17 +43,15 @@ function Palette({ theme }: { theme: ThemeName }) {
 }
 
 /** A row showing the current theme that expands into every theme with its main and accent colours. */
-function ThemePicker({ value }: { value: ThemeChoice }) {
+function ThemePicker({ value }: { value: ThemeName }) {
   const [open, setOpen] = useState(false);
-  const now = resolveTheme(value);
-  const options: { key: ThemeChoice; label: string }[] = [{ key: 'auto', label: 'Auto' }, ...THEMES];
   return (
     <div className="field">
       Theme
       <button className={`theme-row theme-current ${open ? 'open' : ''}`} aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className={`theme-tile sw-${now}`} />
-        <strong>{value === 'auto' ? `Auto · ${themeLabel(now)}` : themeLabel(now)}</strong>
-        <Palette theme={now} />
+        <span className={`theme-tile sw-${value}`} />
+        <strong>{themeLabel(value)}</strong>
+        <Palette theme={value} />
         <Icon name="down" size={18} />
       </button>
       <Collapse open={open}>
@@ -67,26 +65,17 @@ function ThemePicker({ value }: { value: ThemeChoice }) {
             </span>
             <span />
           </div>
-          {options.map((o) => {
-            const shown = o.key === 'auto' ? now : o.key;
+          {THEMES.map((o) => {
             const on = value === o.key;
             return (
               <button key={o.key} className={`theme-row ${on ? 'on' : ''}`} role="radio" aria-checked={on} onClick={() => setSetting('theme', o.key)}>
-                <span className={`theme-tile sw-${shown}`} />
-                <strong>
-                  {o.label}
-                  {o.key === 'auto' && <span className="small muted">Time of day</span>}
-                </strong>
-                <Palette theme={shown} />
+                <span className={`theme-tile sw-${o.key}`} />
+                <strong>{o.label}</strong>
+                <Palette theme={o.key} />
                 <span className="theme-check">{on && <Icon name="check" size={18} />}</span>
               </button>
             );
           })}
-          {value === 'auto' && (
-            <p className="small muted theme-schedule">
-              {THEME_SCHEDULE.map(([h, t]) => `${themeLabel(t)} ${String(h).padStart(2, '0')}:00`).join(' · ')}
-            </p>
-          )}
         </div>
       </Collapse>
     </div>

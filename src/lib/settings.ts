@@ -11,7 +11,7 @@ export interface Settings {
   lastBackupAt: number;
   backupEvery: 'workout' | 'week' | 'off';
   backupSnoozeUntil: number;
-  theme: ThemeChoice;
+  theme: ThemeName;
   /** Vibrate on button presses and achievements. */
   haptics: boolean;
 }
@@ -27,38 +27,16 @@ export const THEMES: { key: ThemeName; label: string; color: string; main: strin
   { key: 'glass', label: 'Liquid Glass', color: '#0b0b16', main: ['#0b0b16', '#5e5ce6', '#ffffff'], accent: ['#4aa3ff'] },
 ];
 
-/** A fixed theme, or 'auto' to follow the time of day. */
-export type ThemeChoice = ThemeName | 'auto';
-
-/** Themes by local hour, used by the 'auto' theme: [first hour, theme]. */
-export const THEME_SCHEDULE: [number, ThemeName][] = [
-  [7, 'light'],
-  [19, 'dark'],
-];
-
-/** The theme for a moment in local time. */
-export function themeForTime(d: Date = new Date()): ThemeName {
-  const h = d.getHours();
-  let theme: ThemeName = 'dark'; // before 07:00 it's still the night before
-  for (const [from, t] of THEME_SCHEDULE) if (h >= from) theme = t;
-  return theme;
-}
-
-/** Older builds stored themes that no longer exist; map them to the nearest one. */
-const RETIRED: Record<string, ThemeName> = { classic: 'dark', dawn: 'dark', sunset: 'dark', dusk: 'dark', sunrise: 'light', midday: 'light' };
-export function normalizeTheme(t: unknown): ThemeChoice {
-  if (t === 'auto' || THEMES.some((x) => x.key === t)) return t as ThemeChoice;
-  return (typeof t === 'string' && RETIRED[t]) || 'auto';
-}
-
-export function resolveTheme(choice: ThemeChoice, now: Date = new Date()): ThemeName {
-  const c = normalizeTheme(choice);
-  return c === 'auto' ? themeForTime(now) : c;
+/** Older builds stored themes that no longer exist (and 'auto'); map them to the nearest one. */
+const RETIRED: Record<string, ThemeName> = { auto: 'dark', classic: 'dark', dawn: 'dark', sunset: 'dark', dusk: 'dark', sunrise: 'light', midday: 'light' };
+export function normalizeTheme(t: unknown): ThemeName {
+  if (THEMES.some((x) => x.key === t)) return t as ThemeName;
+  return (typeof t === 'string' && RETIRED[t]) || 'dark';
 }
 
 /** Applies a theme to the page. Also remembered locally so the next launch starts in it without a flash. */
-export function applyTheme(choice: ThemeChoice) {
-  const theme = resolveTheme(choice);
+export function applyTheme(choice: ThemeName) {
+  const theme = normalizeTheme(choice);
   const t = THEMES.find((x) => x.key === theme) ?? THEMES[0];
   const root = document.documentElement;
   root.dataset.theme = t.key;
@@ -74,13 +52,13 @@ export function applyTheme(choice: ThemeChoice) {
   }
 }
 
-export function savedTheme(): ThemeChoice {
+export function savedTheme(): ThemeName {
   try {
     return normalizeTheme(localStorage.getItem('theme'));
   } catch {
     /* ignore */
   }
-  return 'auto';
+  return 'dark';
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -91,7 +69,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lastBackupAt: 0,
   backupEvery: 'week',
   backupSnoozeUntil: 0,
-  theme: 'auto',
+  theme: 'dark',
   haptics: true,
 };
 
