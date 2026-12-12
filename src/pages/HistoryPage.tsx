@@ -45,10 +45,11 @@ export default function HistoryPage() {
             {ws.map((w) => {
               const sets = data.sets.filter((s) => s.workoutId === w.id && s.done);
               return (
-                <li key={w.id} className="history-item">
-                  <Link to={`/history/${w.id}`} className="card history-card">
+                <li key={w.id} className="card history-card history-item">
                     <div className="history-top">
-                      <strong>{w.name || defaultWorkoutName(w.startedAt)}</strong>
+                      <Link to={`/history/${w.id}`} className="history-link">
+                        <strong>{w.name || defaultWorkoutName(w.startedAt)}</strong>
+                      </Link>
                       <span className="muted small">{formatDate(w.startedAt, { withTime: true })}</span>
                     </div>
                     <div className="stats-line">
@@ -57,6 +58,11 @@ export default function HistoryPage() {
                       <span>
                         {Math.round(volume(sets)).toLocaleString()} {unit}
                       </span>
+                      {w.exerciseIds.length > 0 && (
+                        <button className="btn btn-small" onClick={() => repeat(w)}>
+                          <Icon name="repeat" size={14} /> Repeat
+                        </button>
+                      )}
                     </div>
                     <ul className="history-ex">
                       {w.exerciseIds.map((id) => {
@@ -77,12 +83,6 @@ export default function HistoryPage() {
                         );
                       })}
                     </ul>
-                  </Link>
-                  {w.exerciseIds.length > 0 && (
-                    <button className="btn btn-small" onClick={() => repeat(w)}>
-                      <Icon name="repeat" size={16} /> Repeat
-                    </button>
-                  )}
                 </li>
               );
             })}
