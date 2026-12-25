@@ -13,6 +13,8 @@ import {
   BACKUP_FILENAME,
   type BackupData,
 } from '../lib/backup';
+import { db } from '../lib/db';
+import { parseRepCount, type RepCountImport } from '../lib/repcount';
 import { Sheet } from '../components/Sheet';
 import { formatDate, relativeDays } from '../lib/format';
 import { setSetting, THEMES, useSettings, type ThemeName } from '../lib/settings';
@@ -106,7 +108,7 @@ export default function SettingsPage() {
 
   // Prepared ahead of time: iOS only opens the share sheet if it's called straight from the tap.
   const file = useBackupFile();
-  const [pending, setPending] = useState<{ data: BackupData; name: string } | null>(null);
+  const [pending, setPending] = useState<{ data: BackupData; name: string; repcount?: RepCountImport } | null>(null);
   const [pasting, setPasting] = useState(false);
   const [pasted, setPasted] = useState('');
 
@@ -129,9 +131,12 @@ export default function SettingsPage() {
     }
   }
 
-  function choose(text: string, name: string) {
+  async function choose(text: string, name: string) {
     try {
-      setPending({ data: parseBackup(text), name });
+      const repcount = parseRepCount(text, await db.exercises.toArray());
+      if (!repcount && !/^\uFEFF?\s*\{/.test(text))
+        throw new Error("This is neither a Ted's Gym backup nor a RepCount CSV export (which starts with a “Workout Start” column).");
+      setPending(repcount ? { data: repcount.data, name, repcount } : { data: parseBackup(text), name });
       setMsg('');
       return true;
     } catch (e) {
@@ -157,11 +162,11 @@ export default function SettingsPage() {
     try {
       const r = await importBackup(pending.data, mode);
       setMsg(
-        `Restored ${r.workouts} workouts and ${r.sets} sets.` +
+        `${pending.repcount ? 'Imported' : 'Restored'} ${r.workouts} workouts and ${r.sets} sets.` +
           (r.skipped ? ` (skipped ${r.skipped} unfinished workout because one is in progress here)` : ''),
       );
     } catch (e) {
-      setMsg(`Restore failed: ${(e as Error).message}`);
+      setMsg(`${pending.repcount ? 'Import' : 'Restore'} failed: ${(e as Error).message}`);
     }
     setPending(null);
   }
@@ -303,6 +308,9 @@ export default function SettingsPage() {
             Paste backup text
           </button>
         </div>
+        <button className="btn btn-ghost" onClick={() => fileRef.current?.click()}>
+          Import from RepCount
+        </button>
         <label>
           Remind me to back up
           <Seg>
@@ -327,7 +335,7 @@ export default function SettingsPage() {
             // No `accept` filter: iOS greys out backup files in the Files picker when it's set.
             const f = e.target.files?.[0];
             e.target.value = '';
-            if (f) choose(await f.text(), f.name);
+            if (f) await choose(await f.text(), f.name);
           }}
         />
         {msg && <p className="small">{msg}</p>}
@@ -371,7 +379,7 @@ export default function SettingsPage() {
         </button>
       </section>
 
-      <Sheet open={!!pending} onClose={() => setPending(null)} title="Restore backup">
+      <Sheet open={!!pending} onClose={() => setPending(null)} title={pending?.repcount ? 'Import from RepCount' : 'Restore backup'}>
         {pending && (
           <>
             <p className="small muted">
@@ -396,12 +404,25 @@ export default function SettingsPage() {
               Merge with this phone
             </button>
             <p className="small muted">
-              Keeps everything already here and adds the backup's history. Exercises with the same name are combined.
+              Keeps everything already here and adds the {pending.repcount ? 'RepCount' : "backup's"} history. Exercises with the same
+              name are combined.
             </p>
-            <button className="btn btn-block btn-ghost danger" onClick={() => doImport('replace')}>
-              Replace everything
-            </button>
-            <p className="small muted">Makes this phone exactly like the backup. A snapshot is kept, so it can be undone.</p>
+            {pending.repcount ? (
+              <>
+                <p className="small">
+                  Weights are read as <b>{s.unit}</b>. The file doesn't say which unit it uses, so check that it matches RepCount.
+                </p>
+                {pending.repcount.added.length > 0 && <p className="small muted">New exercises: {pending.repcount.added.join(', ')}</p>}
+                {pending.repcount.skipped > 0 && <p className="small muted">Skips {pending.repcount.skipped} rows with nothing logged.</p>}
+              </>
+            ) : (
+              <>
+                <button className="btn btn-block btn-ghost danger" onClick={() => doImport('replace')}>
+                  Replace everything
+                </button>
+                <p className="small muted">Makes this phone exactly like the backup. A snapshot is kept, so it can be undone.</p>
+              </>
+            )}
           </>
         )}
       </Sheet>
@@ -416,8 +437,8 @@ export default function SettingsPage() {
         <button
           className="btn btn-accent btn-block"
           disabled={!pasted.trim()}
-          onClick={() => {
-            if (choose(pasted, 'Pasted backup')) {
+          onClick={async () => {
+            if (await choose(pasted, 'Pasted backup')) {
               setPasting(false);
               setPasted('');
             }
